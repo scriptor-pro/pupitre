@@ -351,7 +351,10 @@ Bulles via les notifications de GIO (locales). Respect du mode « Ne pas dérang
 - **Erreur dans le fichier** : Pupitre garde la configuration précédente et affiche la ligne fautive
   et la raison ; jamais de plantage.
 - **Fenêtre de réglages** : étape 4, lisant et écrivant le même fichier ; dès l'étape 3, un menu
-  « Préférences » ouvre les fichiers de configuration dans l'éditeur de texte.
+  « Préférences » ouvre les fichiers de configuration dans l'éditeur de texte. Étape 4 : ce
+  sous-menu devient une section du menu principal (« Réglages… » en tête) — la flèche droite
+  d'un sous-menu GTK y posait parfois le focus sur le conteneur, et la flèche bas refermait le
+  menu [Décision du porteur, 2026-11-15].
 
 ### 12.1 Réglages du quotidien [Choix du concepteur]
 

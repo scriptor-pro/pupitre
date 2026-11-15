@@ -81,7 +81,9 @@ fn main() {
     });
     ex.lancer("reglages_unique", || unique(&pupitre, &config));
     ex.lancer("echap_ferme", || echap(&pupitre, &config));
-    ex.lancer("menu_prefs_commence_par_reglages", || menu(&pupitre));
+    ex.lancer("menu_section_prefs_commence_par_reglages", || {
+        menu(&pupitre)
+    });
     ex.lancer("ouverte_par_le_menu_rend_le_clavier_au_terminal", || {
         clavier_rendu(&pupitre, &config)
     });
@@ -413,21 +415,16 @@ fn menu(p: &Rc<Pupitre>) -> Resultat {
         let Some(section) = modele.item_link(i, "section") else {
             continue;
         };
-        for j in 0..section.n_items() {
-            if let Some(sous) = section.item_link(j, "submenu") {
-                let premier = sous
-                    .item_attribute_value(0, "label", None)
-                    .and_then(|v| v.str().map(String::from));
-                let action = sous
-                    .item_attribute_value(0, "action", None)
-                    .and_then(|v| v.str().map(String::from));
-                if action.as_deref() == Some("win.reglages") {
-                    trouve = premier;
-                }
-            }
+        let action = section
+            .item_attribute_value(0, "action", None)
+            .and_then(|v| v.str().map(String::from));
+        if action.as_deref() == Some("win.reglages") {
+            trouve = section
+                .item_attribute_value(0, "label", None)
+                .and_then(|v| v.str().map(String::from));
         }
     }
     verifier(trouve.as_deref() == Some("Réglages…"), || {
-        format!("tête du sous-menu Préférences : {trouve:?}")
+        format!("tête de la section des préférences : {trouve:?}")
     })
 }

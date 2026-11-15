@@ -2485,7 +2485,8 @@ fn construire_menu(table: &TableRaccourcis, sous_menu_shells: &gio::Menu) -> gio
         Some(Raccourci::FermerOnglet),
     ));
     m.append_section(None, &onglet);
-    let preferences = gio::Menu::new();
+    // Une section et non un sous-menu : la flèche droite qui ouvre un sous-menu y posait
+    // parfois le focus sur le conteneur, et la flèche bas suivante refermait tout le menu.
     let prefs = gio::Menu::new();
     prefs.append_item(&item(
         &tr("menu-reglages"),
@@ -2499,8 +2500,7 @@ fn construire_menu(table: &TableRaccourcis, sous_menu_shells: &gio::Menu) -> gio
     ] {
         prefs.append_item(&item(&tr(libelle), action, None));
     }
-    preferences.append_submenu(Some(&tr("menu-preferences")), &prefs);
-    m.append_section(None, &preferences);
+    m.append_section(None, &prefs);
     let aide = gio::Menu::new();
     aide.append_item(&item(
         &tr("menu-aide-pupitre"),

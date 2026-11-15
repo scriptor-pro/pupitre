@@ -195,7 +195,7 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 ### Task 8 : Fenêtre de réglages
 
-**Files :** Create: `crates/config/src/edition.rs`, `crates/pupitre/src/reglages.rs` ; Modify: `crates/config/Cargo.toml` (`toml_edit`), `crates/config/src/lib.rs`, `crates/pupitre/src/fenetre.rs` (Préférences ▸ « Réglages… » en tête du sous-menu ; `Raccourci::Reglages`, sans touche par défaut, clé `reglages` de `[raccourcis]` (Task 6)), `assets/aide/fr.md` ; Test: unitaires de `edition.rs`, `crates/pupitre/tests/gui_reglages.rs`.
+**Files :** Create: `crates/config/src/edition.rs`, `crates/pupitre/src/reglages.rs` ; Modify: `crates/config/Cargo.toml` (`toml_edit`), `crates/config/src/lib.rs`, `crates/pupitre/src/fenetre.rs` (« Réglages… » en tête du sous-menu ; `Raccourci::Reglages`, sans touche par défaut, clé `reglages` de `[raccourcis]` (Task 6)), `assets/aide/fr.md` ; Test: unitaires de `edition.rs`, `crates/pupitre/tests/gui_reglages.rs`.
 
 **Interfaces :**
 - Consumes : `chemin_config()`, `ecrire_atomique`, `charger` ; `polices_chasse_fixe()` (Task 5) ; `shells_proposes` (étape 3) ; `ThemeChoix` (Task 4) ; `BandeauClavier` (Task 3) ; `ReglagesNotifications` (Task 2).
@@ -225,7 +225,7 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Files :** Modify: `tests/a11y/orca/scenario.py`, `docs/orca-liste-de-controle.md`, `tests/isolement/verifier.py`, `tests/vm/commun.sh`.
 
-- [ ] **Step 1 : Orca (automatisé, Orca muet)** : 22 — `printf '\e]52;c;QUJD\a'` → Orca dit « Un programme a copié 3 caractères » ; 23 — dans un onglet caché, `sleep 2; printf '\e]9;fini\a'`, revenir au premier onglet, Ctrl+Tab jusqu'aux onglets → Orca lit « …, notification » ; 24 — menu ▸ Préférences ▸ Réglages… → Orca dit « Réglages de Pupitre » puis le premier champ avec son étiquette ; Tab → champ suivant ; 25 — menu ▸ « À propos de Pupitre » → version lue ; 26 — bouton « + » atteint par Ctrl+Tab, lu « Nouvel onglet bouton ». 26/26 trois fois de suite.
+- [ ] **Step 1 : Orca (automatisé, Orca muet)** : 22 — `printf '\e]52;c;QUJD\a'` → Orca dit « Un programme a copié 3 caractères » ; 23 — dans un onglet caché, `sleep 2; printf '\e]9;fini\a'`, revenir au premier onglet, Ctrl+Tab jusqu'aux onglets → Orca lit « …, notification » ; 24 — menu ▸ Réglages… → Orca dit « Réglages de Pupitre » puis le premier champ avec son étiquette ; Tab → champ suivant ; 25 — menu ▸ « À propos de Pupitre » → version lue ; 26 — bouton « + » atteint par Ctrl+Tab, lu « Nouvel onglet bouton ». 26/26 trois fois de suite.
 - [ ] **Step 2 : Isolement** : session type avec copie OSC 52 et réglage changé dans la fenêtre → aucune écriture hors des dossiers de Pupitre (`pupitre.toml.bak` compris), aucune connexion réseau.
 - [ ] **Step 3 : VM** : `tests/vm/commun.sh` gagne « bulle de fin de commande » (fenêtre non active, `sleep 11` → notification reçue par le démon du bureau) et « disposition lue » (bandeau non vide). Sway, GNOME, KDE → 17/17 chacun.
 - [ ] **Step 4 : Commit** `test(a11y): notifications, réglages, À propos, bouton +, essais en VM`.
@@ -238,7 +238,7 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 - [ ] **Step 2 :** `scripts/test-x11.sh --no-fail-fast` et `scripts/test-wayland.sh --no-fail-fast` → tout passe (machine peu chargée ; relancer une fois un échec connu pour être sensible à la charge et le signaler).
 - [ ] **Step 3 :** fuzzing `trame` et `marques`, 5 min chacun → aucun plantage.
 - [ ] **Step 4 :** `scripts/verifier-isolement.sh` → conforme ; `scripts/test-orca.sh` → 26/26 ; VM Sway, GNOME, KDE → 17/17 ; `scripts/construire-deb.sh` puis installation sur Debian 13 neuve (Docker) : `pupitre -v`, `pupitre polices`.
-- [ ] **Step 5 : Essai sur le poste du porteur** (3 minutes, rien à écouter) : changer de disposition (le bandeau suit) ; menu ▸ Préférences ▸ Réglages… → choisir « contraste élevé sombre » (appliqué aussitôt), puis ouvrir `pupitre.toml` (commentaires toujours là) ; `sleep 12` dans un onglet, passer dans une autre application → bulle ; `printf '\e]52;c;QUJD\a'` puis coller ailleurs → « ABC » ; menu ▸ « À propos » ; `pupitre -v` ; bouton « + ».
+- [ ] **Step 5 : Essai sur le poste du porteur** (3 minutes, rien à écouter) : changer de disposition (le bandeau suit) ; menu ▸ Réglages… → choisir « contraste élevé sombre » (appliqué aussitôt), puis ouvrir `pupitre.toml` (commentaires toujours là) ; `sleep 12` dans un onglet, passer dans une autre application → bulle ; `printf '\e]52;c;QUJD\a'` puis coller ailleurs → « ABC » ; menu ▸ « À propos » ; `pupitre -v` ; bouton « + ».
 - [ ] **Step 6 :** consigner dans `docs/verifications/etape-4.md`, cocher le plan, mettre à jour `suivi-tokens.md`, commit `docs: vérifications de l'étape 4` ; puis relecture finale indépendante de l'étape.
 
 ---

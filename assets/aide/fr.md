@@ -81,7 +81,7 @@ Touches laissées volontairement aux programmes :
 ### Changer un raccourci
 
 Le tableau ci-dessus donne les raccourcis par défaut. Pour en changer un, ouvrez la
-configuration (menu ▸ Préférences ▸ « Modifier la configuration… ») et retirez le `#` de la
+configuration (menu ▸ « Modifier la configuration… ») et retirez le `#` de la
 ligne voulue dans la section `[raccourcis]`, puis écrivez la nouvelle combinaison :
 
 ```toml
@@ -418,7 +418,7 @@ lire.
 Le fichier `~/.config/pupitre/pupitre.toml` est créé au premier lancement, avec un commentaire
 pour chaque réglage. Il se modifie avec n'importe quel éditeur de texte.
 
-**Menu ▸ Préférences ▸ « Réglages… »** ouvre la fenêtre « Réglages de Pupitre » : police et
+**Menu ▸ « Réglages… »** ouvre la fenêtre « Réglages de Pupitre » : police et
 taille, thème, shell, invite, annonce de fin de commande, copie à la sélection, bandeau du
 clavier et les six cases de notifications. Chaque champ a son étiquette ; Tab suit l'ordre de
 l'écran ; Échap ferme la fenêtre. Chaque changement est enregistré aussitôt dans `pupitre.toml`

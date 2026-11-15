@@ -73,26 +73,28 @@ fn menu_preferences(p: &Rc<Pupitre>) -> Resultat {
     let f = premiere_fenetre(p)?;
     let bouton = f.bouton_menu();
     let modele = bouton.menu_model().ok_or("pas de menu")?;
-    // Sous-menu « Préférences » juste avant la section « Aide ».
+    // Section des préférences (sans sous-menu : la flèche droite d'un sous-menu perdait
+    // parfois le focus), juste avant la section « Aide ».
     let mut trouve = None;
     for i in 0..modele.n_items() {
         if let Some(s) = modele.item_link(i, "section") {
-            for j in 0..s.n_items() {
-                let l = s
-                    .item_attribute_value(j, "label", None)
-                    .and_then(|x| x.str().map(String::from));
-                if l.as_deref() == Some("Préférences") {
-                    trouve = s.item_link(j, "submenu").map(|m| (i, m));
-                }
+            let action = s
+                .item_attribute_value(0, "action", None)
+                .and_then(|x| x.str().map(String::from));
+            if action.as_deref() == Some("win.reglages") {
+                trouve = Some((i, s));
             }
         }
     }
-    let (rang, sous) = trouve.ok_or("sous-menu « Préférences » absent")?;
+    let (rang, sous) = trouve.ok_or("section des préférences absente")?;
     verifier(rang + 2 == modele.n_items(), || {
-        "« Préférences » devrait être l'avant-dernière section".into()
+        "les préférences devraient être l'avant-dernière section".into()
     })?;
     let mut entrees = Vec::new();
     for j in 0..sous.n_items() {
+        verifier(sous.item_link(j, "submenu").is_none(), || {
+            "sous-menu dans la section des préférences".into()
+        })?;
         let a = |n: &str| {
             sous.item_attribute_value(j, n, None)
                 .and_then(|x| x.str().map(String::from))
@@ -131,11 +133,11 @@ fn menu_preferences(p: &Rc<Pupitre>) -> Resultat {
     let prefs = tous
         .iter()
         .find(|w| {
-            w.type_().name() == "GtkModelButton" && w.property::<String>("text") == "Préférences"
+            w.type_().name() == "GtkModelButton" && w.property::<String>("text") == "Réglages…"
         })
-        .ok_or("bouton « Préférences » introuvable")?;
+        .ok_or("bouton « Réglages… » introuvable")?;
     let res = verifier(prefs.is_focusable(), || {
-        "« Préférences » non focalisable".into()
+        "« Réglages… » non focalisable".into()
     });
     bouton.popdown();
     res

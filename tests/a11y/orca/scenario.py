@@ -808,13 +808,7 @@ def v23_notification_programme(s):
 
 def v24_reglages(s):
     s.revenir_au_terminal()
-    menu_jusqu_a(s, r"Préférences")
-    s.calme()
-    s.marquer()
-    s.touches("Right")  # ouvre le sous-menu (Entrée ne l'ouvre pas)
-    s.calme(1.0, 5)
-    s.touches("Down")  # entre dans le sous-menu : première entrée, « Réglages… »
-    s.calme(1.0, 5)
+    menu_jusqu_a(s, r"Réglages")
     s.calme()
     s.marquer()
     s.touches("Return")
@@ -881,7 +875,7 @@ VERIFICATIONS = [
     (21, "Reprise après plantage de l'interface : sortie lue, fin de commande annoncée", v21_reprise),
     (22, "Copie OSC 52 : « Un programme a copié 3 caractères. »", v22_copie_osc52),
     (23, "Notification d'un programme : onglet lu « …, notification »", v23_notification_programme),
-    (24, "Menu, Préférences, Réglages… : fenêtre et premiers champs lus", v24_reglages),
+    (24, "Menu, Réglages… : fenêtre et premiers champs lus", v24_reglages),
     (25, "Menu, À propos de Pupitre : fenêtre et version lues", v25_a_propos),
     (26, "Bouton « + » lu « Nouvel onglet, bouton »", v26_bouton_plus),
 ]
