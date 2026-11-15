@@ -845,7 +845,9 @@ def v25_a_propos(s):
     s.calme()
     s.touches("Escape")
     s.calme(1.5, 8)
-    s.revenir_au_terminal()
+    s.marquer()
+    s.commande("echo apropos-$((6*7))")
+    exiger(s.attendre(r"apropos-42", 8), "après Échap, le terminal n'a pas le clavier")
 
 
 def v26_bouton_plus(s):

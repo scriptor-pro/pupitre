@@ -1954,6 +1954,21 @@ impl FenetrePupitre {
         self.0.menu.clone()
     }
 
+    /// Après une entrée du menu, le clavier, resté sur le bouton « Menu », revient au
+    /// terminal de l'onglet affiché, comme dans les autres terminaux : une fenêtre ouverte
+    /// par le menu (réglages, aide, À propos…) le rend au terminal en se fermant. Une
+    /// entrée qui a mis le clavier ailleurs (recherche, renommage) n'est pas contrariée.
+    fn rendre_le_clavier_apres_le_menu(&self) {
+        let bouton: gtk::Widget = self.0.menu.clone().upcast();
+        let sur_le_menu = GtkWindowExt::focus(&self.0.fenetre)
+            .is_some_and(|w| w == bouton || w.is_ancestor(&bouton));
+        if sur_le_menu {
+            if let Some(o) = self.onglet_actif() {
+                o.terminal.widget().grab_focus();
+            }
+        }
+    }
+
     /// Entrées du menu principal (sans le sous-menu « Nouvel onglet avec ») avec leur
     /// raccourci affiché : `(libellé, accélérateur GTK)`.
     pub fn raccourcis_affiches_du_menu(&self) -> Vec<(String, Option<String>)> {
@@ -1994,7 +2009,9 @@ impl FenetrePupitre {
             let faible = Rc::downgrade(&self.0);
             action.connect_activate(move |_, _| {
                 if let Some(w) = faible.upgrade() {
-                    f(&FenetrePupitre(w));
+                    let fenetre = FenetrePupitre(w);
+                    f(&fenetre);
+                    fenetre.rendre_le_clavier_apres_le_menu();
                 }
             });
             self.0.fenetre.add_action(&action);

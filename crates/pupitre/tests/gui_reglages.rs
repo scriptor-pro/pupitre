@@ -82,6 +82,9 @@ fn main() {
     ex.lancer("reglages_unique", || unique(&pupitre, &config));
     ex.lancer("echap_ferme", || echap(&pupitre, &config));
     ex.lancer("menu_prefs_commence_par_reglages", || menu(&pupitre));
+    ex.lancer("ouverte_par_le_menu_rend_le_clavier_au_terminal", || {
+        clavier_rendu(&pupitre, &config)
+    });
     drop(pupitre);
     fermer_sessions(&socket);
     drop(perso);
@@ -366,6 +369,39 @@ fn echap(p: &Rc<Pupitre>, config: &Path) -> Resultat {
     attendre(Duration::from_secs(2), || fenetres_reglages().is_empty());
     verifier(fenetres_reglages().is_empty(), || {
         "Échap n'a pas fermé la fenêtre".into()
+    })
+}
+
+/// Réglages ouverts depuis le menu (clavier sur le bouton « Menu ») : le clavier revient au
+/// terminal de l'onglet affiché, et y est encore une fois la fenêtre de réglages fermée.
+fn clavier_rendu(p: &Rc<Pupitre>, config: &Path) -> Resultat {
+    fermer_reglages();
+    std::fs::write(config, valide()).unwrap();
+    let f = premiere_fenetre(p)?;
+    let o = f.onglet_actif().ok_or("pas d'onglet actif")?;
+    let terminal: gtk::Widget = o.terminal().widget().clone().upcast();
+    let dans_le_terminal = |f: &FenetrePupitre| {
+        GtkWindowExt::focus(f.fenetre()).is_some_and(|w| w == terminal || w.is_ancestor(&terminal))
+    };
+    let bouton: gtk::Widget = f.bouton_menu().upcast();
+    bouton.grab_focus();
+    let sur_le_bouton =
+        GtkWindowExt::focus(f.fenetre()).is_some_and(|w| w == bouton || w.is_ancestor(&bouton));
+    verifier(sur_le_bouton, || {
+        "le bouton « Menu » n'a pas pris le clavier".into()
+    })?;
+    ouvrir(&f)?;
+    attendre(Duration::from_secs(2), || dans_le_terminal(&f));
+    verifier(dans_le_terminal(&f), || {
+        format!(
+            "fenêtre ouverte par le menu : le clavier est sur {:?}, pas sur le terminal",
+            GtkWindowExt::focus(f.fenetre()).map(|w| w.type_().name())
+        )
+    })?;
+    fermer_reglages();
+    patienter(Duration::from_millis(300));
+    verifier(dans_le_terminal(&f), || {
+        "réglages fermés : le clavier n'est pas sur le terminal".into()
     })
 }
 
