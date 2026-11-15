@@ -305,7 +305,7 @@ class Session:
         return r.stdout.strip() == "True"
 
     def texte_visible(self, motif, delai=5.0):
-        """Vrai si un objet AT-SPI de Pupitre a un nom ou un texte qui correspond à `motif`."""
+        """Vrai si un objet AT-SPI de Pupitre a un nom qui correspond à `motif`."""
         code = (
             "import re,sys,gi\ngi.require_version('Atspi','2.0')\nfrom gi.repository import Atspi\n"
             "r=re.compile(sys.argv[1])\n"
@@ -313,8 +313,6 @@ class Session:
             "  if o is None or p>16: return False\n"
             "  try:\n"
             "    if r.search(o.get_name() or ''): return True\n"
-            "    if o.get_role_name()=='label':\n"
-            "      x=o.get_text_iface() if hasattr(o,'get_text_iface') else None\n"
             "  except Exception: pass\n"
             "  return any(t(o.get_child_at_index(i),p+1) for i in range(min(o.get_child_count(),60)))\n"
             "d=Atspi.get_desktop(0)\n"
@@ -789,6 +787,9 @@ def v22_copie_osc52(s):
     s.commande("printf '\\e]52;c;QUJD\\a'")
     exiger(s.attendre(r"Un programme a copié 3 caractères", 8),
            "« Un programme a copié 3 caractères. » n'est pas annoncé")
+    r = subprocess.run(["xclip", "-o", "-selection", "clipboard"],
+                       capture_output=True, text=True, timeout=5)
+    exiger(r.stdout == "ABC", f"le presse-papiers contient {r.stdout!r} au lieu de « ABC »")
 
 
 def v23_notification_programme(s):
@@ -810,7 +811,7 @@ def v24_reglages(s):
     menu_jusqu_a(s, r"Préférences")
     s.calme()
     s.marquer()
-    s.touches("Right")  # ouvre le sous-menu (Entrée ne l'ouvre pas) ; 
+    s.touches("Right")  # ouvre le sous-menu (Entrée ne l'ouvre pas)
     s.calme(1.0, 5)
     s.touches("Down")  # entre dans le sous-menu : première entrée, « Réglages… »
     s.calme(1.0, 5)
@@ -826,7 +827,9 @@ def v24_reglages(s):
     s.calme()
     s.touches("Escape")
     s.calme(1.5, 8)
-    s.revenir_au_terminal()
+    s.marquer()
+    s.commande("echo reglages-$((6*7))")
+    exiger(s.attendre(r"reglages-42", 8), "après Échap, le terminal n'a pas le clavier")
 
 
 def v25_a_propos(s):

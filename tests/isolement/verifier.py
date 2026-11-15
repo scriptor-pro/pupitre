@@ -93,8 +93,16 @@ def session_type(env, perso):
     # donné par pupitre.toml (relu à chaud) ; la fenêtre s'ouvre et se referme au clavier.
     chemin = os.path.join(env["XDG_CONFIG_HOME"], "pupitre", "pupitre.toml")
     if os.path.exists(chemin):
-        with open(chemin, "a", encoding="utf-8") as f:
-            f.write('\n[raccourcis]\nreglages = "Ctrl+Maj+R"\n')
+        # Le fichier par défaut a déjà une table [raccourcis] : une seconde table le rendrait
+        # invalide (TOML), la clé est donc ajoutée en tête de la table existante.
+        with open(chemin, encoding="utf-8") as f:
+            t = f.read()
+        if "\n[raccourcis]\n" in t:
+            t = t.replace("\n[raccourcis]\n", '\n[raccourcis]\nreglages = "Ctrl+Maj+R"\n', 1)
+        else:
+            t += '\n[raccourcis]\nreglages = "Ctrl+Maj+R"\n'
+        with open(chemin, "w", encoding="utf-8") as f:
+            f.write(t)
         time.sleep(3)
         touches(env, "ctrl+shift+r")
         time.sleep(2)
