@@ -1,15 +1,15 @@
 # Thèmes à contraste élevé (maquettes)
 
-## Contraste élevé sombre
+## Contraste élevé sombre — VALIDÉ par le porteur le 2026-11-15 (fond #2a2a2a, version C)
 
 | Rôle | Valeur |
 |---|---|
-| Fond / texte | `#000000` / `#ffffff` |
-| 0 noir (**rôle fond**) | `#000000` |
-| 1, 9 rouge (erreur) | `#ff8080` |
+| Fond / texte | `#2a2a2a` / `#ffffff` |
+| 0 noir (**rôle fond**) | `#2a2a2a` |
+| 1, 9 rouge (erreur) | `#ff9b9b` |
 | 2, 10 vert (succès) | `#7ee787` |
 | 3, 11 jaune/ocre (avertissement) | `#ffd75f` |
-| 4, 12 bleu (dossier) | `#8cb4ff` |
+| 4, 12 bleu (dossier) | `#91b7ff` |
 | 5, 13 magenta (branche git) | `#ff9cf5` |
 | 6, 14 cyan (lien) | `#5fe0e0` |
 | 7 blanc | `#e0e0e0` |
@@ -19,41 +19,41 @@
 
 Paires vérifiées (ratio, plus faible en tête ; minimum 7:1, curseur 3:1) :
 
-- 8.65:1 — couleur 1 sur couleur 0 (#ff8080 sur #000000), min 7:1
-- 8.65:1 — couleur 1 sur le fond (#ff8080 sur #000000), min 7:1
-- 8.65:1 — couleur 9 sur couleur 0 (#ff8080 sur #000000), min 7:1
-- 8.65:1 — couleur 9 sur le fond (#ff8080 sur #000000), min 7:1
-- 9.68:1 — couleur 8 sur couleur 0 (#b0b0b0 sur #000000), min 7:1
-- 9.68:1 — couleur 8 sur le fond (#b0b0b0 sur #000000), min 7:1
-- 10.09:1 — couleur 12 sur couleur 0 (#8cb4ff sur #000000), min 7:1
-- 10.09:1 — couleur 12 sur le fond (#8cb4ff sur #000000), min 7:1
-- 10.09:1 — couleur 4 sur couleur 0 (#8cb4ff sur #000000), min 7:1
-- 10.09:1 — couleur 4 sur le fond (#8cb4ff sur #000000), min 7:1
-- 11.33:1 — couleur 13 sur couleur 0 (#ff9cf5 sur #000000), min 7:1
-- 11.33:1 — couleur 13 sur le fond (#ff9cf5 sur #000000), min 7:1
-- 11.33:1 — couleur 5 sur couleur 0 (#ff9cf5 sur #000000), min 7:1
-- 11.33:1 — couleur 5 sur le fond (#ff9cf5 sur #000000), min 7:1
-- 13.23:1 — couleur 14 sur couleur 0 (#5fe0e0 sur #000000), min 7:1
-- 13.23:1 — couleur 14 sur le fond (#5fe0e0 sur #000000), min 7:1
-- 13.23:1 — couleur 6 sur couleur 0 (#5fe0e0 sur #000000), min 7:1
-- 13.23:1 — couleur 6 sur le fond (#5fe0e0 sur #000000), min 7:1
-- 13.67:1 — couleur 10 sur couleur 0 (#7ee787 sur #000000), min 7:1
-- 13.67:1 — couleur 10 sur le fond (#7ee787 sur #000000), min 7:1
-- 13.67:1 — couleur 2 sur couleur 0 (#7ee787 sur #000000), min 7:1
-- 13.67:1 — couleur 2 sur le fond (#7ee787 sur #000000), min 7:1
-- 15.14:1 — couleur 11 sur couleur 0 (#ffd75f sur #000000), min 7:1
-- 15.14:1 — couleur 11 sur le fond (#ffd75f sur #000000), min 7:1
-- 15.14:1 — couleur 3 sur couleur 0 (#ffd75f sur #000000), min 7:1
-- 15.14:1 — couleur 3 sur le fond (#ffd75f sur #000000), min 7:1
-- 15.91:1 — couleur 7 sur couleur 0 (#e0e0e0 sur #000000), min 7:1
-- 15.91:1 — couleur 7 sur le fond (#e0e0e0 sur #000000), min 7:1
+- 7.08:1 — couleur 8 sur couleur 0 (#b6b6b6 sur #2a2a2a), min 7:1
+- 7.08:1 — couleur 8 sur le fond (#b6b6b6 sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 1 sur couleur 0 (#ff9b9b sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 1 sur le fond (#ff9b9b sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 9 sur couleur 0 (#ff9b9b sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 9 sur le fond (#ff9b9b sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 12 sur couleur 0 (#91b7ff sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 12 sur le fond (#91b7ff sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 4 sur couleur 0 (#91b7ff sur #2a2a2a), min 7:1
+- 7.12:1 — couleur 4 sur le fond (#91b7ff sur #2a2a2a), min 7:1
+- 7.74:1 — couleur 13 sur couleur 0 (#ff9cf5 sur #2a2a2a), min 7:1
+- 7.74:1 — couleur 13 sur le fond (#ff9cf5 sur #2a2a2a), min 7:1
+- 7.74:1 — couleur 5 sur couleur 0 (#ff9cf5 sur #2a2a2a), min 7:1
+- 7.74:1 — couleur 5 sur le fond (#ff9cf5 sur #2a2a2a), min 7:1
+- 9.04:1 — couleur 14 sur couleur 0 (#5fe0e0 sur #2a2a2a), min 7:1
+- 9.04:1 — couleur 14 sur le fond (#5fe0e0 sur #2a2a2a), min 7:1
+- 9.04:1 — couleur 6 sur couleur 0 (#5fe0e0 sur #2a2a2a), min 7:1
+- 9.04:1 — couleur 6 sur le fond (#5fe0e0 sur #2a2a2a), min 7:1
+- 9.34:1 — couleur 10 sur couleur 0 (#7ee787 sur #2a2a2a), min 7:1
+- 9.34:1 — couleur 10 sur le fond (#7ee787 sur #2a2a2a), min 7:1
+- 9.34:1 — couleur 2 sur couleur 0 (#7ee787 sur #2a2a2a), min 7:1
+- 9.34:1 — couleur 2 sur le fond (#7ee787 sur #2a2a2a), min 7:1
+- 10.35:1 — couleur 11 sur couleur 0 (#ffd75f sur #2a2a2a), min 7:1
+- 10.35:1 — couleur 11 sur le fond (#ffd75f sur #2a2a2a), min 7:1
+- 10.35:1 — couleur 3 sur couleur 0 (#ffd75f sur #2a2a2a), min 7:1
+- 10.35:1 — couleur 3 sur le fond (#ffd75f sur #2a2a2a), min 7:1
+- 10.87:1 — couleur 7 sur couleur 0 (#e0e0e0 sur #2a2a2a), min 7:1
+- 10.87:1 — couleur 7 sur le fond (#e0e0e0 sur #2a2a2a), min 7:1
+- 14.35:1 — couleur 15 sur couleur 0 (#ffffff sur #2a2a2a), min 7:1
+- 14.35:1 — couleur 15 sur le fond (#ffffff sur #2a2a2a), min 7:1
+- 14.35:1 — curseur sur le fond (#ffffff sur #2a2a2a), min 3:1
+- 14.35:1 — texte sur le fond (#ffffff sur #2a2a2a), min 7:1
 - 16.01:1 — texte sélectionné sur la sélection (#ffffff sur #000080), min 7:1
-- 21.00:1 — couleur 15 sur couleur 0 (#ffffff sur #000000), min 7:1
-- 21.00:1 — couleur 15 sur le fond (#ffffff sur #000000), min 7:1
-- 21.00:1 — curseur sur le fond (#ffffff sur #000000), min 3:1
-- 21.00:1 — texte sur le fond (#ffffff sur #000000), min 7:1
 
-## Contraste élevé clair
+## Contraste élevé clair — à valider
 
 | Rôle | Valeur |
 |---|---|
