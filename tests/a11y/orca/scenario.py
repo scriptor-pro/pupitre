@@ -111,6 +111,7 @@ class Session:
     def demarrer(self):
         self.lancer("xfwm4", ["xfwm4", "--compositor=off"])
         time.sleep(1)
+        self.poser_pointeur()
         self.lancer("orca", ["python3", os.path.join(ICI, "lancer_orca.py"),
                              "-u", os.path.join(self.perso, "orca"),
                              "--debug-file", self.journal])
@@ -242,6 +243,30 @@ class Session:
                 n, t = m, time.time()
             elif time.time() - t >= duree:
                 return
+
+    # --- pointeur --------------------------------------------------------------------
+
+    # Point neutre : sur le fond d'écran, loin de la fenêtre de Pupitre, de ses menus et de ses
+    # dialogues (tous en haut à gauche), et loin des bords et des coins (coins actifs, bords qui
+    # changent d'espace de travail sur d'autres bureaux). Xvfb pose le pointeur au centre de
+    # l'écran, sur « Fermer l'onglet » quand le menu est ouvert : GTK donne le focus à l'entrée
+    # sous le pointeur au moindre mouvement, même synthétisé, et la vérification 24 fermait
+    # l'onglet au lieu d'ouvrir les réglages.
+    POINTEUR_NEUTRE = ("1700", "1000")
+
+    def poser_pointeur(self):
+        subprocess.run(["xdotool", "mousemove", *self.POINTEUR_NEUTRE], env=self.env, check=True)
+
+    def pointeur_neutre(self):
+        """Le pointeur est sur le fond d'écran (aucune fenêtre dessous)."""
+        r = subprocess.run(["xdotool", "getmouselocation", "--shell"], env=self.env,
+                           capture_output=True, text=True, check=True)
+        sous = dict(l.split("=", 1) for l in r.stdout.split())
+        r = subprocess.run(["xwininfo", "-root"], env=self.env,
+                           capture_output=True, text=True, check=True)
+        racine = re.search(r"Window id: (0x[0-9a-f]+)", r.stdout).group(1)
+        return ((sous.get("X"), sous.get("Y")) == self.POINTEUR_NEUTRE
+                and sous.get("WINDOW") == str(int(racine, 16)))
 
     # --- clavier --------------------------------------------------------------------
 
@@ -425,6 +450,7 @@ def v05_titre(s):
 
 def v06_menu(s):
     exiger(s.ctrl_tab_jusqu_a(r"Menu"), "le bouton « Menu » n'est pas atteint par Ctrl+Tab")
+    exiger(s.pointeur_neutre(), "une fenêtre est sous le pointeur : le menu suivrait la souris")
     exiger(s.attendre(r"bouton", 2), "le rôle du bouton Menu n'est pas dit")
     s.calme()
     s.marquer()
@@ -769,6 +795,7 @@ def menu_jusqu_a(s, motif, max_essais=30):
     """Ouvre le menu (Ctrl+Tab jusqu'au bouton « Menu », Entrée) puis flèche bas jusqu'à ce
     qu'Orca lise `motif` ; l'entrée est alors prête à être activée."""
     exiger(s.ctrl_tab_jusqu_a(r"Menu"), "le bouton « Menu » n'est pas atteint par Ctrl+Tab")
+    exiger(s.pointeur_neutre(), "une fenêtre est sous le pointeur : le menu suivrait la souris")
     s.calme()
     s.touches("Return")
     s.calme(1.0, 5)

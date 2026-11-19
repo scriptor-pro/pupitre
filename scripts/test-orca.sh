@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # Les phrases attendues par les tests sont françaises, quelle que soit la langue de la machine.
 export LANGUAGE=fr
-for outil in xvfb-run xdotool xclip xfwm4 orca ssh-keygen gnome-keyring-daemon; do
+for outil in xvfb-run xdotool xwininfo xclip xfwm4 orca ssh-keygen gnome-keyring-daemon; do
   command -v "$outil" >/dev/null || { echo "$outil manquant" >&2; exit 2; }
 done
 cargo build -q -p pupitre -p pupitre-fond --bins
