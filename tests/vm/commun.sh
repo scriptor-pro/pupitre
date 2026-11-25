@@ -124,16 +124,17 @@ PY
   kill "$ecoute" 2>/dev/null
   verdict "fin de commande annoncée (événement d'annonce AT-SPI après sleep 6)" '^annonce.Commande terminée en 6 s\.$' "$R/annonces"
 
-  # Disposition lue : le bandeau de disposition du clavier (étiquette dont l'aide est
-  # « Disposition du clavier en cours ») n'est pas vide dans l'arbre d'accessibilité.
+  # Disposition lue : le bandeau de disposition du clavier (rôle « status », exposé par
+  # GTK comme « status bar », sans nom ni description : l'infobulle n'est pas transmise)
+  # a un texte non vide dans l'arbre d'accessibilité.
   python3 - > "$R/disposition" 2>&1 <<'PY'
 import pyatspi
 def voir(n, prof=0):
     if n is None or prof > 12:
         return
     try:
-        if n.getRoleName() == "label" and "Disposition du clavier" in (n.description or ""):
-            print(f"bandeau « {n.name} »")
+        if n.getRoleName() == "status bar":
+            print(f"bandeau « {n.queryText().getText(0, -1)} »")
     except Exception:
         pass
     for i in range(min(n.childCount, 30)):
@@ -142,20 +143,37 @@ for app in pyatspi.Registry.getDesktop(0):
     if app and app.name and "upitre" in app.name:
         voir(app)
 PY
-  verdict "disposition lue : bandeau du clavier non vide" '^bandeau « [^ »]' "$R/disposition"
+  # Sous Sway sans écran, le seul clavier est celui de wtype (wlr_virtual_keyboard_v1), dont
+  # le plan n'a pas de nom de disposition : GTK n'en lit aucune et le bandeau est caché,
+  # comme prévu (« disposition illisible »). Le contrôle est alors sans objet (non compté) ;
+  # il est fait sous GNOME et KDE, qui ont un clavier (virtuel du bureau, ou uinput).
+  claviers=""
+  command -v swaymsg >/dev/null && claviers=$(swaymsg -t get_inputs -r 2>/dev/null \
+    | jq -r '.[] | select(.type == "keyboard") | .identifier' | paste -sd, -)
+  if ! grep -q '^bandeau' "$R/disposition" 2>/dev/null \
+     && [ -n "$claviers" ] && ! echo "$claviers" | grep -qv 'virtual_keyboard'; then
+    echo "  s.o.    disposition lue : seul clavier simulé ($claviers), bandeau caché comme prévu"
+  else
+    verdict "disposition lue : bandeau du clavier non vide" '^bandeau « [^ »]' "$R/disposition"
+  fi
 
   # Bulle de fin de commande : fenêtre non active (une fenêtre de Pupitre prend le focus),
-  # `sleep 11` finit : le démon de notifications du bureau reçoit l'appel Notify.
-  dbus-monitor --session "type='method_call',interface='org.freedesktop.Notifications',member='Notify'" \
+  # `sleep 11` finit : le démon de notifications du bureau reçoit la bulle. GLib choisit
+  # l'interface selon le bureau : Notify (freedesktop) sous Sway et KDE, AddNotification
+  # (org.gtk.Notifications, celle de GNOME Shell) sous GNOME, ou celle du portail.
+  dbus-monitor --session \
+    "type='method_call',interface='org.freedesktop.Notifications',member='Notify'" \
+    "type='method_call',interface='org.gtk.Notifications',member='AddNotification'" \
+    "type='method_call',interface='org.freedesktop.portal.Notification',member='AddNotification'" \
     > "$R/bulles" 2>&1 &
   moniteur=$!
   sleep 1
   ecrire "sleep 11"; touches return
   touches ctrl+shift+o
   sleep 1.5
-  for _ in $(seq 40); do grep -q 'member=Notify' "$R/bulles" 2>/dev/null && break; sleep 0.5; done
+  for _ in $(seq 40); do grep -Eq 'member=(Notify|AddNotification)' "$R/bulles" 2>/dev/null && break; sleep 0.5; done
   kill "$moniteur" 2>/dev/null
-  verdict "bulle de fin de commande reçue par le démon du bureau (fenêtre non active, sleep 11)" 'member=Notify' "$R/bulles"
+  verdict "bulle de fin de commande reçue par le démon du bureau (fenêtre non active, sleep 11)" 'member=(Notify|AddNotification)' "$R/bulles"
   touches escape
 
   systemctl --user stop pupitre
