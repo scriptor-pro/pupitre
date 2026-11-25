@@ -61,7 +61,20 @@ fn main() {
     ex.lancer("nouvel_onglet_ouvre_une_session", || {
         nouvel_onglet(&pupitre, &temoin)
     });
-    ex.lancer("titre_du_programme_puis_renommage", || titre(&pupitre));
+    ex.lancer("titre_du_programme_puis_renommage", || {
+        // Fenêtre inactive (Weston sans écran n'en active aucune) : la fin de `echo fait`
+        // pose ✓ sur l'onglet, et son nom devient « mon-titre, commande réussie ». Le
+        // renommage est vérifié dans une fenêtre tenue pour active, comme sous X11.
+        let forcer = std::env::var_os("WAYLAND_DISPLAY").is_some();
+        if forcer {
+            pupitre::commandes::forcer_fenetre_active(true);
+        }
+        let r = titre(&pupitre);
+        if forcer {
+            pupitre::commandes::forcer_fenetre_active(false);
+        }
+        r
+    });
     ex.lancer("fermeture_occupee_demande_confirmation", || {
         fermeture_occupee(&pupitre, &temoin)
     });
