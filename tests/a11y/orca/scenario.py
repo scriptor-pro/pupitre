@@ -27,6 +27,8 @@ INVITE = "invite$ "
 PHRASE_CLE = "phrase-de-test-orca-4821"
 # Une phrase d'Orca dans son journal : « SPEECH OUTPUT: 'texte' {'established': … } ».
 PHRASE = re.compile(r"SPEECH OUTPUT: '(.*?)' \{'established'", re.S)
+# Lecture d'un élément ou d'un texte (l'écho d'une touche n'a pas de « family »).
+LECTURE = re.compile(r"SPEECH OUTPUT: '.*?' \{'established': \w+, 'family'", re.S)
 
 
 class Echec(Exception):
@@ -305,12 +307,31 @@ class Session:
             time.sleep(0.2)
         return None
 
+    def lu_apres_touche(self, motif, delai=6.0):
+        """Après une touche (marque posée avant) : attend qu'Orca dise `motif`, ou, à défaut,
+        qu'il ait parlé puis se soit tu ; vrai si `motif` a été dit. Orca peut lire avec
+        plusieurs secondes de retard sur une machine chargée : une attente de durée fixe
+        faisait appuyer la touche suivante avant qu'il ait lu l'élément atteint (journal
+        du 2026-11-25 : flèche bas → « Réglages… » dit 3,2 s plus tard)."""
+        if self.attendre(motif, 1.5):
+            return True
+        # Première lecture d'un élément (l'écho des touches, « tabulation », n'a pas de voix
+        # « family » dans le journal), puis silence.
+        limite = time.time() + delai
+        while time.time() < limite:
+            if LECTURE.search(self._texte()[self.lu:]):
+                self.calme(1.0, delai)
+                break
+            time.sleep(0.2)
+        r = re.compile(motif, re.S | re.I)
+        return any(r.search(p) for p in self.paroles())
+
     def ctrl_tab_jusqu_a(self, motif, max_essais=6):
         """Ctrl+Tab jusqu'à ce qu'Orca dise `motif`."""
         for _ in range(max_essais):
             self.marquer()
             self.touches("ctrl+Tab")
-            if self.attendre(motif, 3):
+            if self.lu_apres_touche(motif):
                 return True
         return False
 
@@ -802,7 +823,7 @@ def menu_jusqu_a(s, motif, max_essais=30):
     for _ in range(max_essais):
         s.marquer()
         s.touches("Down")
-        if s.attendre(motif, 1.5):
+        if s.lu_apres_touche(motif):
             return
     raise Echec(f"le menu n'atteint pas « {motif} » à la flèche bas")
 
