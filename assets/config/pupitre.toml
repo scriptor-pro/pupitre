@@ -14,8 +14,11 @@ police = "B612 Mono 11"
 #   "systeme"  suit le réglage clair/sombre du bureau
 #   "sombre"   thème sombre (Catppuccin Mocha ajusté)
 #   "clair"    thème clair (Catppuccin Latte ajusté)
+#   "contraste-sombre"   contraste élevé, fond sombre (7:1)
+#   "contraste-clair"    contraste élevé, fond clair (7:1)
 #   "/chemin/vers/theme.toml" ou "~/chemin/theme.toml"   votre propre thème
-# Tous les thèmes sont vérifiés : contraste d'au moins 4,5:1 pour le texte (WCAG AA).
+# Tous les thèmes sont vérifiés : contraste d'au moins 4,5:1 pour le texte (WCAG AA),
+# 7:1 pour les thèmes à contraste élevé (WCAG AAA).
 theme = "systeme"
 
 # Curseur clignotant : true (oui) ou false (non, recommandé pour l'accessibilité).

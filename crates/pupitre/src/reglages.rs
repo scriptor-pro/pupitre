@@ -24,12 +24,14 @@ use toml_edit::Value;
 pub const TITRE_FR: &str = "Réglages de Pupitre";
 
 /// Thèmes proposés : valeur écrite dans `pupitre.toml` et clé du libellé. Un seul endroit : la
-/// liste des thèmes à contraste élevé (Task 4) s'y ajoute. Un thème fichier est affiché comme
+/// liste comprend les thèmes à contraste élevé. Un thème fichier est affiché comme
 /// « personnalisé » (entrée ajoutée à la volée) et jamais écrasé par la fenêtre.
 pub const THEMES: &[(&str, &str)] = &[
     ("systeme", "reglages-theme-systeme"),
     ("sombre", "reglages-theme-sombre"),
     ("clair", "reglages-theme-clair"),
+    ("contraste-sombre", "reglages-theme-contraste-sombre"),
+    ("contraste-clair", "reglages-theme-contraste-clair"),
 ];
 
 const INVITES: &[(&str, &str)] = &[
@@ -300,6 +302,8 @@ fn remplir(champs: &gtk::Box, config: &Config, etat: &gtk::Label) {
         ThemeChoix::Systeme => ("systeme".to_string(), None),
         ThemeChoix::Sombre => ("sombre".to_string(), None),
         ThemeChoix::Clair => ("clair".to_string(), None),
+        ThemeChoix::ContrasteSombre => ("contraste-sombre".to_string(), None),
+        ThemeChoix::ContrasteClair => ("contraste-clair".to_string(), None),
         ThemeChoix::Fichier(_) => ("\u{0}fichier".to_string(), Some("\u{0}fichier".to_string())),
     };
     let perso_libelle = t("reglages-theme-personnalise");

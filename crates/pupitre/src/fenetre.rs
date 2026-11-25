@@ -29,7 +29,8 @@ use gtk::gio;
 use gtk::glib;
 use gtk::prelude::*;
 use pupitre_config::{
-    charger_theme, check_theme, theme_clair, theme_sombre, Config, ErreurConfig, Theme, ThemeChoix,
+    charger_theme, check_theme, theme_clair, theme_contraste_clair, theme_contraste_sombre,
+    theme_sombre, Config, ErreurConfig, Theme, ThemeChoix,
 };
 use pupitre_i18n::{t as tr, ta, ArgI18n};
 use pupitre_proto::{ClientMsg, DemandeId, Genre, MarqueCommande, ServerMsg, SessionId};
@@ -704,6 +705,8 @@ impl Pupitre {
         let theme = match &config.theme {
             ThemeChoix::Sombre => Some(theme_sombre()),
             ThemeChoix::Clair => Some(theme_clair()),
+            ThemeChoix::ContrasteSombre => Some(theme_contraste_sombre()),
+            ThemeChoix::ContrasteClair => Some(theme_contraste_clair()),
             ThemeChoix::Systeme => Some(theme_systeme(self.preference.get())),
             ThemeChoix::Fichier(chemin) => match charger_theme(chemin) {
                 Ok(t) => {
@@ -946,7 +949,7 @@ impl Pupitre {
     fn changer_theme(&self, theme: Theme) {
         // Les éléments GTK (onglets, menus) suivent le même clair/sombre que le terminal.
         if let Some(r) = gtk::Settings::default() {
-            r.set_gtk_application_prefer_dark_theme(theme.nom != "clair");
+            r.set_gtk_application_prefer_dark_theme(!theme.est_clair());
         }
         let config = self.config_effective.borrow();
         for o in self.onglets.borrow().iter() {

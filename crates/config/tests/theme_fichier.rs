@@ -105,3 +105,82 @@ fn probleme_affiche_en_francais() {
         "{p:?}"
     );
 }
+
+#[test]
+fn themes_contraste_conformes() {
+    use pupitre_config::{theme_contraste_clair, theme_contraste_sombre};
+    for t in [theme_contraste_sombre(), theme_contraste_clair()] {
+        assert_eq!(t.minimum, 7.0, "{}", t.nom);
+        assert_eq!(check_theme(&t), vec![], "{}", t.nom);
+    }
+    // Valeurs validées par le porteur (maquettes/theme-contraste-valeurs.md).
+    let s = theme_contraste_sombre();
+    assert_eq!(s.nom, "contraste-sombre");
+    assert_eq!((s.fond, s.texte), (rgb("#2a2a2a"), rgb("#ffffff")));
+    assert_eq!(s.palette[1], rgb("#ff9b9b"));
+    assert_eq!(s.palette[4], rgb("#91b7ff"));
+    assert_eq!(s.palette[8], rgb("#b6b6b6"));
+    assert_eq!(
+        (s.selection_fond, s.selection_texte),
+        (rgb("#000080"), rgb("#ffffff"))
+    );
+    assert!(!s.est_clair());
+    let c = theme_contraste_clair();
+    assert_eq!(c.nom, "contraste-clair");
+    assert_eq!((c.fond, c.texte), (rgb("#f5f5f5"), rgb("#000000")));
+    assert_eq!(c.palette[1], rgb("#9e0000"));
+    assert_eq!(c.palette[2], rgb("#005a00"));
+    assert_eq!(c.palette[7], rgb("#eaeaea"));
+    assert_eq!(c.palette[15], rgb("#f5f5f5"));
+    assert_eq!(
+        (c.selection_fond, c.selection_texte),
+        (rgb("#b3d4ff"), rgb("#000000"))
+    );
+    assert_eq!(c.roles[7], Role::Fond);
+    assert_eq!(c.roles[15], Role::Fond);
+    assert!(c.est_clair());
+}
+
+#[test]
+fn themes_existants_inchanges() {
+    let s = theme_sombre();
+    assert_eq!(s.minimum, 4.5);
+    assert_eq!((s.fond, s.texte), (rgb("#1e1e2e"), rgb("#cdd6f4")));
+    assert_eq!(s.palette[8], rgb("#8a8ea6"));
+    assert!(!s.est_clair());
+    let c = theme_clair();
+    assert_eq!(c.minimum, 4.5);
+    assert_eq!((c.fond, c.texte), (rgb("#eff1f5"), rgb("#4c4f69")));
+    assert_eq!(c.palette[8], rgb("#5c5f77"));
+    assert!(c.est_clair());
+}
+
+#[test]
+fn minimum_7_signale_le_sombre_ordinaire() {
+    let mut t = theme_sombre();
+    t.minimum = 7.0;
+    let p = check_theme(&t);
+    assert!(!p.is_empty());
+    assert!(p.iter().all(|p| p.minimum == 7.0 || p.minimum == 3.0));
+}
+
+#[test]
+fn theme_fichier_minimum() {
+    let f = fichier("minimum = 7\n");
+    assert_eq!(charger_theme(f.path()).unwrap().minimum, 7.0);
+    let f = fichier("minimum = 5.5\n");
+    assert_eq!(charger_theme(f.path()).unwrap().minimum, 5.5);
+    let f = fichier("");
+    assert_eq!(charger_theme(f.path()).unwrap().minimum, 4.5);
+    // Une base à contraste élevé garde son minimum, sauf indication contraire.
+    let f = fichier("base = \"contraste-sombre\"\n");
+    let t = charger_theme(f.path()).unwrap();
+    assert_eq!(t.minimum, 7.0);
+    assert_eq!(t.fond, rgb("#2a2a2a"));
+    let f = fichier("base = \"contraste-clair\"\n");
+    assert_eq!(charger_theme(f.path()).unwrap().fond, rgb("#f5f5f5"));
+    let f = fichier("\nminimum = 3\n");
+    let e = charger_theme(f.path()).unwrap_err().to_string();
+    assert!(e.contains("ligne 2"), "{e}");
+    assert!(e.contains("4,5"), "{e}");
+}

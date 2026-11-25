@@ -520,3 +520,14 @@ fn fichier_par_defaut_sans_raccourcis_actifs() -> R {
     }
     Ok(())
 }
+
+#[test]
+fn config_contraste() -> R {
+    let d = tempfile::tempdir()?;
+    let f = d.path().join("pupitre.toml");
+    std::fs::write(&f, "theme = \"contraste-sombre\"\n")?;
+    assert_eq!(charger(&f)?.theme, ThemeChoix::ContrasteSombre);
+    std::fs::write(&f, "theme = \"contraste-clair\"\n")?;
+    assert_eq!(charger(&f)?.theme, ThemeChoix::ContrasteClair);
+    Ok(())
+}

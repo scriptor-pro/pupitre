@@ -3,8 +3,8 @@
 //! sans ouvrir de fenêtre et sans rien écrire.
 
 use pupitre_config::{
-    charger, charger_theme, check_theme, chemin_config, theme_clair, theme_sombre, Config, Theme,
-    ThemeChoix,
+    charger, charger_theme, check_theme, chemin_config, theme_clair, theme_contraste_clair,
+    theme_contraste_sombre, theme_sombre, Config, Theme, ThemeChoix,
 };
 use pupitre_i18n::{t, ta, ArgI18n};
 use std::io::Write;
@@ -77,6 +77,8 @@ fn verifier_config(sortie: &mut impl Write) -> i32 {
     let themes: Vec<Result<Theme, String>> = match &config.theme {
         ThemeChoix::Sombre => vec![Ok(theme_sombre())],
         ThemeChoix::Clair => vec![Ok(theme_clair())],
+        ThemeChoix::ContrasteSombre => vec![Ok(theme_contraste_sombre())],
+        ThemeChoix::ContrasteClair => vec![Ok(theme_contraste_clair())],
         ThemeChoix::Systeme => vec![Ok(theme_sombre()), Ok(theme_clair())],
         ThemeChoix::Fichier(p) => {
             vec![charger_theme(p).map_err(|e| {

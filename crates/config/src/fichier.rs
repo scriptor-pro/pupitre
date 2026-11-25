@@ -36,6 +36,10 @@ const ZOOM_MAX: u16 = 500;
 pub enum ThemeChoix {
     Sombre,
     Clair,
+    /// Contraste élevé (7:1), fond sombre.
+    ContrasteSombre,
+    /// Contraste élevé (7:1), fond clair.
+    ContrasteClair,
     /// Suit la préférence clair/sombre du bureau.
     Systeme,
     Fichier(PathBuf),
@@ -457,6 +461,8 @@ impl<'de> Deserialize<'de> for ThemeChoix {
         match v.as_str() {
             "sombre" => Ok(ThemeChoix::Sombre),
             "clair" => Ok(ThemeChoix::Clair),
+            "contraste-sombre" => Ok(ThemeChoix::ContrasteSombre),
+            "contraste-clair" => Ok(ThemeChoix::ContrasteClair),
             "systeme" | "système" => Ok(ThemeChoix::Systeme),
             _ if v.starts_with('/') => Ok(ThemeChoix::Fichier(PathBuf::from(v))),
             _ if v.starts_with("~/") => Ok(ThemeChoix::Fichier(dossier_personnel().join(&v[2..]))),

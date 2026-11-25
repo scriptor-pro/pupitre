@@ -137,7 +137,7 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 **Interfaces :**
 - Produces : `pub fn theme_contraste_sombre() -> Theme`, `pub fn theme_contraste_clair() -> Theme` ; champ `Theme::minimum: f64` (4,5 pour les thèmes existants et par défaut, 7,0 pour les deux nouveaux ; le curseur reste à 3,0) ; `check_theme` utilise `t.minimum`.
 
-**Propositions (à valider) :** contraste sombre : fond `#000000`, texte `#ffffff`, 0 `#000000` (fond), 1/9 `#ff8080`, 2/10 `#7ee787`, 3/11 `#ffd75f`, 4/12 `#8cb4ff`, 5/13 `#ff9cf5`, 6/14 `#5fe0e0`, 7 `#e0e0e0`, 8 `#b0b0b0` (texte + fond), 15 `#ffffff`, sélection `#ffffff` sur `#000080`… ; contraste clair : fond `#ffffff`, texte `#000000`, couleurs 1–6 assombries jusqu'à ≥ 7:1 sur le fond et sur les panneaux 7. Chaque valeur est ajustée jusqu'à ce que `check_theme` ne signale rien à 7:1.
+**Valeurs validées par le porteur (2026-11-15)** : voir `maquettes/theme-contraste-valeurs.md` (fait foi) et la conception §7.2 — contraste sombre sur fond `#2a2a2a`, contraste clair sur fond `#f5f5f5` (panneaux 7 `#eaeaea`) ; plus faibles paires 7,08:1 et 7,09:1.
 
 - [ ] **Step 1 : Maquettes et validation** (voir le point d'arrêt).
 - [ ] **Step 2 : Tests** : `themes_contraste_conformes` (`check_theme` vide pour les deux, `minimum == 7.0`) ; `themes_existants_inchanges` (sombre et clair : valeurs et minimum 4,5 identiques) ; `theme_fichier_minimum` (`minimum = 7` lu ; absent → 4,5 ; < 4,5 refusé) ; `config_contraste` (`theme = "contraste-sombre"` lu).

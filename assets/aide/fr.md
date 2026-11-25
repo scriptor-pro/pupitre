@@ -447,7 +447,7 @@ un message avec le chemin complet du fichier, à ouvrir vous-même.
 | Réglage | Par défaut | Valeurs |
 |---|---|---|
 | `police` | `"B612 Mono 11"` | nom de police et taille, ex. `"Iosevka 13"` |
-| `theme` | `"systeme"` | `"systeme"`, `"sombre"`, `"clair"`, ou chemin d'un fichier de thème |
+| `theme` | `"systeme"` | `"systeme"`, `"sombre"`, `"clair"`, `"contraste-sombre"`, `"contraste-clair"`, ou chemin d'un fichier de thème |
 | `curseur_clignote` | `false` | `true` ou `false` |
 | `historique_lignes` | `10000` | de 0 à 1 000 000 |
 | `zoom_max_pourcent` | `200` | de 100 à 500 |
@@ -488,8 +488,12 @@ bureau demande de réduire les animations.
 - `theme = "systeme"` suit le réglage clair ou sombre de votre bureau, en direct.
 - `"sombre"` : thème sombre (Catppuccin Mocha ajusté). `"clair"` : thème clair (Catppuccin
   Latte ajusté).
+- `"contraste-sombre"` et `"contraste-clair"` : thèmes à **contraste élevé**. Le texte et les
+  16 couleurs atteignent au moins 7:1 (niveau WCAG AAA). Fond gris très foncé (`#2a2a2a`) ou
+  gris très clair (`#f5f5f5`), plus doux que le noir ou le blanc purs. On peut aussi les
+  choisir dans la fenêtre de réglages.
 - **Contraste garanti** : les 16 couleurs de chaque thème atteignent au moins 4,5:1 (niveau
-  WCAG AA, exigé par le RGAA) sur leur fond.
+  WCAG AA, exigé par le RGAA) sur leur fond, 7:1 pour les thèmes à contraste élevé.
 - **Texte atténué** : si un programme demande du texte atténué et que cela ferait passer le
   contraste sous 4,5:1, Pupitre l'affiche dans sa couleur normale.
 
@@ -500,7 +504,8 @@ part d'un thème intégré et ne change que ce que vous indiquez.
 
 ```toml
 nom = "mon thème"          # sinon : nom du fichier
-base = "sombre"            # ou "clair"
+base = "sombre"            # ou "clair", "contraste-sombre", "contraste-clair"
+minimum = 7                # contraste minimum vérifié (4,5 au moins ; sinon celui de la base)
 fond = "#1e1e2e"
 texte = "#cdd6f4"
 curseur = "#f5e0dc"
@@ -590,6 +595,5 @@ l'enregistrement ne laisse jamais un fichier à moitié écrit.
 
 ## 18. Prévu plus tard
 
-- Thèmes à contraste élevé (7:1), sombre et clair.
 - Paquet `.deb`.
 - Pupitre en anglais, espagnol, italien, allemand et néerlandais, selon la langue du système.

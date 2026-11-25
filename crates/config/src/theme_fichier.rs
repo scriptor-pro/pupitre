@@ -4,7 +4,8 @@
 //!
 //! ```toml
 //! nom = "mon thème"          # sinon : nom du fichier
-//! base = "sombre"            # ou "clair"
+//! base = "sombre"            # ou "clair", "contraste-sombre", "contraste-clair"
+//! minimum = 7               # contraste minimum du texte (4,5 au moins ; sinon celui de la base)
 //! fond = "#1e1e2e"
 //! texte = "#cdd6f4"
 //! curseur = "#f5e0dc"
@@ -19,7 +20,10 @@
 
 use crate::couleur::Rgb;
 use crate::fichier::{lire_toml, notre, ErreurConfig};
-use crate::theme::{theme_clair, theme_sombre, Role, Theme};
+use crate::theme::{
+    theme_clair, theme_contraste_clair, theme_contraste_sombre, theme_sombre, Role, Theme,
+    MIN_TEXTE,
+};
 use pupitre_i18n::{ta, ArgI18n};
 use serde::{Deserialize, Deserializer};
 use std::collections::BTreeMap;
@@ -30,6 +34,7 @@ use std::path::Path;
 struct ThemeToml {
     nom: Option<String>,
     base: Option<Base>,
+    minimum: Option<Minimum>,
     fond: Option<Couleur>,
     texte: Option<Couleur>,
     curseur: Option<Couleur>,
@@ -45,9 +50,12 @@ struct Palette([Rgb; 16]);
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Indice(usize);
 struct RoleToml(Role);
+struct Minimum(f64);
 enum Base {
     Sombre,
     Clair,
+    ContrasteSombre,
+    ContrasteClair,
 }
 
 impl<'de> Deserialize<'de> for Couleur {
@@ -97,12 +105,29 @@ impl<'de> Deserialize<'de> for RoleToml {
     }
 }
 
+impl<'de> Deserialize<'de> for Minimum {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        // Entier ou décimal : `minimum = 7` comme `minimum = 7.0`.
+        let v = f64::deserialize(d)?;
+        if v.is_finite() && (MIN_TEXTE..=21.0).contains(&v) {
+            Ok(Minimum(v))
+        } else {
+            Err(notre(ta(
+                "theme-minimum",
+                &[("v", ArgI18n::Texte(v.to_string()))],
+            )))
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for Base {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = String::deserialize(d)?;
         match v.trim() {
             "sombre" => Ok(Base::Sombre),
             "clair" => Ok(Base::Clair),
+            "contraste-sombre" => Ok(Base::ContrasteSombre),
+            "contraste-clair" => Ok(Base::ContrasteClair),
             _ => Err(notre(ta("theme-base-inconnue", &[("v", ArgI18n::from(v))]))),
         }
     }
@@ -114,8 +139,13 @@ pub fn charger_theme(chemin: &Path) -> Result<Theme, ErreurConfig> {
     let f: ThemeToml = lire_toml(chemin)?;
     let mut t = match f.base {
         Some(Base::Clair) => theme_clair(),
+        Some(Base::ContrasteSombre) => theme_contraste_sombre(),
+        Some(Base::ContrasteClair) => theme_contraste_clair(),
         Some(Base::Sombre) | None => theme_sombre(),
     };
+    if let Some(Minimum(m)) = f.minimum {
+        t.minimum = m;
+    }
     t.nom = f
         .nom
         .map(|n| n.trim().to_owned())

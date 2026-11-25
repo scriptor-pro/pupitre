@@ -25,6 +25,18 @@ pub struct Theme {
     pub selection_texte: Rgb,
     pub palette: [Rgb; 16],
     pub roles: [Role; 16],
+    /// Contraste minimum du texte : 4,5:1 (WCAG AA) ou 7:1 pour les thèmes à contraste élevé
+    /// (WCAG AAA). Le curseur reste à 3:1.
+    pub minimum: f64,
+}
+
+impl Theme {
+    /// Vrai si le fond est clair (du noir s'y lit mieux que du blanc) : les éléments GTK suivent.
+    pub fn est_clair(&self) -> bool {
+        let noir = rgb(0x000000);
+        let blanc = rgb(0xffffff);
+        contrast_ratio(noir, self.fond) > contrast_ratio(blanc, self.fond)
+    }
 }
 
 /// Une paire de couleurs sous le minimum requis.
@@ -64,8 +76,10 @@ fn nombre_fr(v: f64, decimales: usize) -> String {
     s.replace('.', ",")
 }
 
-/// Contraste minimum du texte (WCAG AA, 1.4.3).
-const MIN_TEXTE: f64 = 4.5;
+/// Contraste minimum du texte (WCAG AA, 1.4.3) : celui des thèmes ordinaires.
+pub const MIN_TEXTE: f64 = 4.5;
+/// Contraste minimum du texte des thèmes à contraste élevé (WCAG AAA, 1.4.6).
+pub const MIN_CONTRASTE_ELEVE: f64 = 7.0;
 /// Contraste minimum du curseur (élément non textuel, WCAG 1.4.11).
 const MIN_CURSEUR: f64 = 3.0;
 
@@ -109,6 +123,7 @@ pub fn theme_sombre() -> Theme {
             rgb(0xb2b8cf),
         ],
         roles,
+        minimum: MIN_TEXTE,
     }
 }
 
@@ -144,13 +159,88 @@ pub fn theme_clair() -> Theme {
             rgb(0xffffff),
         ],
         roles,
+        minimum: MIN_TEXTE,
+    }
+}
+
+/// Thème à contraste élevé sombre (7:1) : fond gris très foncé, validé le 2026-11-15.
+pub fn theme_contraste_sombre() -> Theme {
+    let mut roles = [Role::Texte; 16];
+    roles[0] = Role::Fond;
+    roles[8] = Role::TexteEtFond;
+    Theme {
+        nom: "contraste-sombre".into(),
+        fond: rgb(0x2a2a2a),
+        texte: rgb(0xffffff),
+        curseur: rgb(0xffffff),
+        selection_fond: rgb(0x000080),
+        selection_texte: rgb(0xffffff),
+        palette: [
+            rgb(0x2a2a2a),
+            rgb(0xff9b9b),
+            rgb(0x7ee787),
+            rgb(0xffd75f),
+            rgb(0x91b7ff),
+            rgb(0xff9cf5),
+            rgb(0x5fe0e0),
+            rgb(0xe0e0e0),
+            rgb(0xb6b6b6),
+            rgb(0xff9b9b),
+            rgb(0x7ee787),
+            rgb(0xffd75f),
+            rgb(0x91b7ff),
+            rgb(0xff9cf5),
+            rgb(0x5fe0e0),
+            rgb(0xffffff),
+        ],
+        roles,
+        minimum: MIN_CONTRASTE_ELEVE,
+    }
+}
+
+/// Thème à contraste élevé clair (7:1) : fond gris très clair, panneaux #eaeaea, validé le
+/// 2026-11-15.
+pub fn theme_contraste_clair() -> Theme {
+    let mut roles = [Role::Texte; 16];
+    roles[7] = Role::Fond;
+    roles[15] = Role::Fond;
+    roles[8] = Role::TexteEtFond;
+    Theme {
+        nom: "contraste-clair".into(),
+        fond: rgb(0xf5f5f5),
+        texte: rgb(0x000000),
+        curseur: rgb(0x000000),
+        selection_fond: rgb(0xb3d4ff),
+        selection_texte: rgb(0x000000),
+        palette: [
+            rgb(0x000000),
+            rgb(0x9e0000),
+            rgb(0x005a00),
+            rgb(0x6b4200),
+            rgb(0x0036b8),
+            rgb(0x8e0073),
+            rgb(0x00555a),
+            rgb(0xeaeaea),
+            rgb(0x404040),
+            rgb(0x9e0000),
+            rgb(0x005a00),
+            rgb(0x6b4200),
+            rgb(0x0036b8),
+            rgb(0x8e0073),
+            rgb(0x00555a),
+            rgb(0xf5f5f5),
+        ],
+        roles,
+        minimum: MIN_CONTRASTE_ELEVE,
     }
 }
 
 /// Liste les paires de couleurs sous le minimum. Paires vérifiées : texte/fond ; sélection ;
 /// curseur/fond ; chaque couleur `Texte` ou `TexteEtFond` sur le fond ; chaque `TexteEtFond`
 /// sur chaque `Fond` ; chaque `Texte` sur chaque `Fond`. Une paire n'est signalée qu'une fois.
+/// Le texte doit atteindre `t.minimum` ; le curseur, 3:1.
 pub fn check_theme(t: &Theme) -> Vec<ProblemeContraste> {
+    let min_texte = t.minimum;
     let mut problemes = Vec::new();
     let mut verifier = |avant: (String, Rgb), arriere: (String, Rgb), minimum: f64| {
         let ratio = contrast_ratio(avant.1, arriere.1);
@@ -185,28 +275,28 @@ pub fn check_theme(t: &Theme) -> Vec<ProblemeContraste> {
         )
     };
 
-    verifier((tr("contraste-texte"), t.texte), fond(), MIN_TEXTE);
+    verifier((tr("contraste-texte"), t.texte), fond(), min_texte);
     verifier(
         (tr("contraste-texte-selectionne"), t.selection_texte),
         (tr("contraste-la-selection"), t.selection_fond),
-        MIN_TEXTE,
+        min_texte,
     );
     verifier((tr("contraste-curseur"), t.curseur), fond(), MIN_CURSEUR);
 
     for (i, role) in t.roles.iter().enumerate() {
         if matches!(role, Role::Texte | Role::TexteEtFond) {
-            verifier(couleur(i), fond(), MIN_TEXTE);
+            verifier(couleur(i), fond(), min_texte);
         }
     }
     let indices = |r: Role| (0..16).filter(move |&i| t.roles[i] == r);
     for i in indices(Role::TexteEtFond) {
         for j in indices(Role::Fond) {
-            verifier(couleur(i), sur_couleur(j), MIN_TEXTE);
+            verifier(couleur(i), sur_couleur(j), min_texte);
         }
     }
     for j in indices(Role::Fond) {
         for i in indices(Role::Texte) {
-            verifier(couleur(i), sur_couleur(j), MIN_TEXTE);
+            verifier(couleur(i), sur_couleur(j), min_texte);
         }
     }
     problemes

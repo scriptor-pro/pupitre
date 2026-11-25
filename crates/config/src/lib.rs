@@ -22,5 +22,8 @@ pub use fichier::{
     ReglagesNotifications, ShellDeclare, ThemeChoix, ACTIONS_RACCOURCIS, CONFIG_DEFAUT,
     LANGUES_CONFIG,
 };
-pub use theme::{check_theme, theme_clair, theme_sombre, ProblemeContraste, Role, Theme};
+pub use theme::{
+    check_theme, theme_clair, theme_contraste_clair, theme_contraste_sombre, theme_sombre,
+    ProblemeContraste, Role, Theme, MIN_CONTRASTE_ELEVE, MIN_TEXTE,
+};
 pub use theme_fichier::charger_theme;

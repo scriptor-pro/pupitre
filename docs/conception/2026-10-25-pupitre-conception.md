@@ -255,9 +255,18 @@ sauf la lecture OSC 52 qu'il supprime. Les événements extraits sont transmis *
   Couleurs 1–6 : 5,4:1 sur le fond, ≥ 4,6:1 sur les panneaux, 6,1:1 sous du texte blanc.
   Seule faiblesse, comme en sombre : un panneau de couleur 7 se distingue peu du fond (1,17:1),
   sans effet sur la lisibilité. Maquette : `maquettes/theme-clair.png`.
-- **Autres thèmes** : contraste élevé sombre et clair (cible 7:1 [Choix du concepteur]), et
-  **suivi automatique** clair/sombre selon le bureau. Leurs valeurs sont à concevoir par le
-  constructeur selon les mêmes règles.
+- **Autres thèmes** : contraste élevé sombre et clair (7:1, WCAG AAA) [Validé par le porteur,
+  2026-11-15], et **suivi automatique** clair/sombre selon le bureau. Valeurs (elles font foi :
+  `maquettes/theme-contraste-valeurs.md`) :
+  - *contraste-sombre* : fond `#2a2a2a`, texte `#ffffff`, 0 `#2a2a2a` (fond), 1/9 `#ff9b9b`,
+    2/10 `#7ee787`, 3/11 `#ffd75f`, 4/12 `#91b7ff`, 5/13 `#ff9cf5`, 6/14 `#5fe0e0`,
+    7 `#e0e0e0`, 8 `#b6b6b6` (texte + fond), 15 `#ffffff` ; sélection `#ffffff` sur `#000080` ;
+    curseur `#ffffff`. Plus faible : 7,08:1.
+  - *contraste-clair* : fond `#f5f5f5`, texte `#000000`, 0 `#000000`, 1/9 `#9e0000`,
+    2/10 `#005a00`, 3/11 `#6b4200`, 4/12 `#0036b8`, 5/13 `#8e0073`, 6/14 `#00555a`,
+    7 `#eaeaea` (fond), 8 `#404040` (texte + fond), 15 `#f5f5f5` (fond) ; sélection `#000000`
+    sur `#b3d4ff` ; curseur `#000000`. Plus faible : 7,09:1.
+  Chaque thème porte son minimum (4,5 ou 7) ; un thème fichier peut le fixer (`minimum`).
 - **Vérificateur de contraste** : chaque couleur porte un **rôle** (texte, fond, texte + fond).
   Il teste les couleurs « texte » sur le fond, les couleurs « fond » sous le texte qu'elles portent,
   et les **paires** 0/8, 7/15, 0/7, 0/15, et la vidéo inversée. Il tourne à chaque rechargement de
