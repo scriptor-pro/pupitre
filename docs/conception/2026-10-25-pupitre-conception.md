@@ -149,8 +149,11 @@ sauf la lecture OSC 52 qu'il supprime. Les événements extraits sont transmis *
   d'un hôte qui a l'intégration ; relecture des corrections, N1).
 - **Plusieurs fenêtres** : oui. **Panneaux divisés** : non (v1).
 - **Menu « nouveau terminal avec… »** listant les shells détectés.
-- **Bandeau de disposition clavier** [Décidé] : entre la barre d'onglets et la zone de texte ;
-  affiche la disposition active (nom complet, ex. « Français (BÉPO) », ou code court, au choix) ;
+- **Bandeau de disposition clavier** [Décidé ; révisé par le porteur le 2026-11-26] : à droite de la
+  barre d'onglets, avant « + » et le menu (plus de ligne à lui) ; par défaut le **drapeau** du pays,
+  suivi de la variante seulement si la disposition n'est pas l'usuelle du pays (AZERTY en France,
+  QWERTY aux États-Unis : drapeau seul ; « 🇫🇷 Dvorak ») ; pays inconnu → nom complet ; drapeaux
+  dessinés par Pupitre (pas de police d'émojis requise) ; autres choix : nom complet, code court ;
   masquable, **affiché par défaut** ; indicateur seul (pas d'action au clic) ; chaque changement est
   **annoncé** au lecteur d'écran. Source : `gdk::Device::layout_names()` / `active_layout_index()`.
 

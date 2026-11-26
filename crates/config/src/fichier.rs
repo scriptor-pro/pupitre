@@ -161,6 +161,9 @@ pub enum AnnonceFin {
 /// Réglage `bandeau_clavier`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BandeauClavier {
+    /// Drapeau du pays, suivi de la variante quand la disposition n'est pas celle usuelle du
+    /// pays (« 🇫🇷 Dvorak ») ; nom complet si le pays n'est pas reconnu.
+    Drapeau,
     /// Nom complet de la disposition, tel que donné par le système (« French (Dvorak) »).
     Nom,
     /// Code court (« fr dvorak »).
@@ -192,7 +195,7 @@ impl Default for Config {
             invite: Invite::Starship,
             annonce_fin_commande: AnnonceFin::Longues,
             copie_selection: true,
-            bandeau_clavier: BandeauClavier::Nom,
+            bandeau_clavier: BandeauClavier::Drapeau,
             shells: Vec::new(),
             notifications: ReglagesNotifications::default(),
             raccourcis: Vec::new(),
@@ -577,6 +580,7 @@ impl<'de> Deserialize<'de> for BandeauClavier {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let v = String::deserialize(d)?;
         match v.as_str() {
+            "drapeau" => Ok(BandeauClavier::Drapeau),
             "nom" => Ok(BandeauClavier::Nom),
             "code" => Ok(BandeauClavier::Code),
             "masque" => Ok(BandeauClavier::Masque),

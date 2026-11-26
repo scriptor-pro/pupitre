@@ -95,7 +95,7 @@ fn main() {
     ex.lancer("pas_d_annonce_sans_disposition_connue", || {
         pas_d_annonce_au_debut(&p)
     });
-    ex.lancer("bandeau_dans_chaque_onglet", || bandeau_par_onglet(&p, &f));
+    ex.lancer("un_indicateur_par_fenetre", || bandeau_par_fenetre(&p, &f));
     ex.lancer("bandeau_non_focalisable", || {
         bandeau_non_focalisable(&p, &f)
     });
@@ -614,71 +614,91 @@ fn plein_ecran(f: &FenetrePupitre) -> Resultat {
 const FR_DVORAK: &str = "French (Dvorak)";
 const EN_US: &str = "English (US)";
 
-/// Le bandeau de disposition est dans la fenêtre, juste après la barre d'onglets (le carnet
-/// qui porte aussi le terminal) ; sous X11 il porte un texte, sans clavier (Weston sans
-/// écran) il est caché sans erreur.
+/// L'indicateur de disposition est dans la barre d'onglets, à droite, juste avant « + » et
+/// le menu (il n'occupe plus de ligne à lui) ; par défaut il montre le drapeau, et la
+/// variante quand la disposition n'est pas l'usuelle du pays ; son nom accessible est le nom
+/// complet. Sans clavier (Weston sans écran), il est caché sans erreur.
 fn bandeau_place(p: &Rc<Pupitre>, f: &FenetrePupitre, x11: bool) -> Resultat {
-    let b = f.bandeau_clavier().ok_or("pas d'onglet actif")?;
-    let o = actif(f);
-    let terminal = o.terminal().widget().clone();
-    // Page de l'onglet : le bandeau, puis le terminal ; la page est dans le carnet, dont la
-    // barre d'onglets est au-dessus.
+    let b = f.bandeau_clavier();
+    let w = b.widget();
+    let plus: gtk::Widget = f.bouton_nouvel_onglet().upcast();
     verifier(
-        b.next_sibling().as_ref() == Some(terminal.upcast_ref())
-            && b.prev_sibling().is_none()
-            && b.parent().as_ref() == Some(&o.widget())
-            && o.widget().ancestor(gtk::Notebook::static_type()).as_ref()
-                == Some(f.carnet().upcast_ref()),
-        || "bandeau pas en tête de la page de l'onglet, avant le terminal".into(),
+        w.next_sibling().as_ref() == Some(&plus)
+            && w.parent().as_ref() == plus.parent().as_ref()
+            && w.ancestor(gtk::Notebook::static_type()).as_ref() == Some(f.carnet().upcast_ref()),
+        || "indicateur pas dans la barre d'onglets, juste avant « + »".into(),
     )?;
-    verifier(!b.is_focusable() && !b.can_focus(), || {
-        "bandeau focalisable".into()
+    for o in f.onglets() {
+        verifier(!w.is_ancestor(&o.widget()), || {
+            "indicateur dans la page d'un onglet".into()
+        })?;
+    }
+    verifier(!w.is_focusable() && !w.can_focus(), || {
+        "indicateur focalisable".into()
     })?;
-    verifier(b.accessible_role() == gtk::AccessibleRole::Status, || {
-        format!("rôle {:?} au lieu de Status", b.accessible_role())
+    verifier(w.accessible_role() == gtk::AccessibleRole::Status, || {
+        format!("rôle {:?} au lieu de Status", w.accessible_role())
     })?;
-    let texte = b.label().to_string();
     if x11 {
-        verifier(b.is_visible() && !texte.trim().is_empty(), || {
-            "bandeau vide ou caché sous X11".into()
-        })?;
         verifier(
-            p.disposition().texte().as_deref() == Some(texte.as_str()),
-            || "texte du bandeau différent de celui du suivi".into(),
+            b.est_visible() && p.disposition().affichage().is_some(),
+            || "indicateur caché sous X11".into(),
         )?;
-    } else if b.is_visible() {
-        verifier(!texte.trim().is_empty(), || {
-            "bandeau visible mais vide".into()
-        })?;
     }
     // Disposition illisible : caché, aucune erreur.
     p.disposition().changer_pour_tests(&[], -1);
-    verifier(!b.is_visible(), || {
-        "bandeau visible sans disposition".into()
+    verifier(!b.est_visible(), || {
+        "indicateur visible sans disposition".into()
+    })?;
+    // Dvorak : drapeau et variante.
+    p.disposition()
+        .changer_pour_tests(&[FR_DVORAK, EN_US, "Esperanto"], 0);
+    verifier(
+        b.est_visible() && b.pays() == Some("fr") && b.texte() == "Dvorak",
+        || format!("Dvorak : {:?} {:?}", b.pays(), b.texte()),
+    )?;
+    // Disposition usuelle : drapeau seul.
+    p.disposition()
+        .changer_pour_tests(&[FR_DVORAK, EN_US, "Esperanto"], 1);
+    verifier(b.pays() == Some("us") && b.texte().is_empty(), || {
+        format!("US : {:?} {:?}", b.pays(), b.texte())
+    })?;
+    // Pays inconnu : le nom complet, sans drapeau.
+    p.disposition()
+        .changer_pour_tests(&[FR_DVORAK, EN_US, "Esperanto"], 2);
+    verifier(b.pays().is_none() && b.texte() == "Esperanto", || {
+        format!("Esperanto : {:?} {:?}", b.pays(), b.texte())
     })?;
     p.disposition().changer_pour_tests(&[FR_DVORAK], 0);
-    verifier(b.is_visible() && b.label() == FR_DVORAK, || {
-        format!("texte {:?} après un changement", b.label())
-    })?;
-    p.disposition().definir_mode(BandeauClavier::Code);
-    verifier(b.label() == "fr dvorak", || {
-        format!("mode code : {:?}", b.label())
-    })?;
     p.disposition().definir_mode(BandeauClavier::Nom);
-    Ok(())
+    let res = verifier(b.pays().is_none() && b.texte() == FR_DVORAK, || {
+        format!("mode nom : {:?} {:?}", b.pays(), b.texte())
+    })
+    .and_then(|()| {
+        p.disposition().definir_mode(BandeauClavier::Code);
+        verifier(b.texte() == "fr dvorak", || {
+            format!("mode code : {:?}", b.texte())
+        })
+    });
+    p.disposition().definir_mode(BandeauClavier::Drapeau);
+    res
 }
 
-/// Masqué : aucun bandeau, mais le changement est annoncé.
+/// Masqué : aucun indicateur, mais le changement est annoncé.
 fn bandeau_masque(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
-    let b = f.bandeau_clavier().ok_or("pas d'onglet actif")?;
+    let b = f.bandeau_clavier();
     let s = p.disposition();
     s.changer_pour_tests(&[FR_DVORAK, EN_US], 0);
     s.definir_mode(BandeauClavier::Masque);
     let res = (|| {
-        verifier(!b.is_visible(), || "bandeau visible en mode masqué".into())?;
+        verifier(!b.est_visible(), || {
+            "indicateur visible en mode masqué".into()
+        })?;
         let avant = s.annonces().len();
         s.changer_pour_tests(&[FR_DVORAK, EN_US], 1);
-        verifier(!b.is_visible(), || "bandeau réapparu au changement".into())?;
+        verifier(!b.est_visible(), || {
+            "indicateur réapparu au changement".into()
+        })?;
         verifier(s.annonces().len() == avant + 1, || {
             "changement non annoncé en mode masqué".into()
         })?;
@@ -688,13 +708,13 @@ fn bandeau_masque(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
             || format!("annonce : {:?}", s.annonces().last()),
         )
     })();
-    s.definir_mode(BandeauClavier::Nom);
+    s.definir_mode(BandeauClavier::Drapeau);
     s.changer_pour_tests(&[FR_DVORAK], 0);
     res?;
-    verifier(b.is_visible(), || "bandeau pas revenu en mode nom".into())
+    verifier(b.est_visible(), || "indicateur pas revenu".into())
 }
 
-/// Deux fenêtres, un changement : une seule annonce, le bandeau des deux à jour ; une
+/// Deux fenêtres, un changement : une seule annonce, l'indicateur des deux à jour ; une
 /// « notification » sans nouveau nom (rafale de GDK) n'annonce rien.
 fn annonce_unique(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
     let f2 = p.nouvelle_fenetre();
@@ -708,10 +728,9 @@ fn annonce_unique(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
             format!("{} annonces pour un changement", s.annonces().len() - avant)
         })?;
         for fen in [f, &f2] {
-            verifier(
-                fen.bandeau_clavier().is_some_and(|b| b.label() == EN_US),
-                || "bandeau d'une fenêtre pas à jour".into(),
-            )?;
+            verifier(fen.bandeau_clavier().pays() == Some("us"), || {
+                "indicateur d'une fenêtre pas à jour".into()
+            })?;
         }
         s.changer_pour_tests(&[FR_DVORAK, EN_US], 1);
         s.changer_pour_tests(&[FR_DVORAK, EN_US, "German"], 1);
@@ -725,20 +744,20 @@ fn annonce_unique(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
     res
 }
 
-/// Ctrl+Tab ne s'arrête jamais sur le bandeau de disposition.
+/// Ctrl+Tab ne s'arrête jamais sur l'indicateur de disposition.
 fn bandeau_non_focalisable(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
     p.disposition().changer_pour_tests(&[FR_DVORAK], 0);
-    let b = f.bandeau_clavier().ok_or("pas d'onglet actif")?;
-    verifier(b.is_visible(), || "bandeau caché".into())?;
+    let b = f.bandeau_clavier().widget();
+    verifier(b.is_visible(), || "indicateur caché".into())?;
     actif(f).terminal().terminal().grab_focus();
     patienter(Duration::from_millis(100));
     for _ in 0..8 {
         f.traiter_touche(gdk::Key::Tab, 23, CTRL);
         patienter(Duration::from_millis(50));
-        let sur_bandeau = GtkWindowExt::focus(f.fenetre())
-            .is_some_and(|w| &w == b.upcast_ref::<gtk::Widget>() || w.is_ancestor(&b));
+        let sur_bandeau =
+            GtkWindowExt::focus(f.fenetre()).is_some_and(|w| w == b || w.is_ancestor(&b));
         verifier(!sur_bandeau, || {
-            "focus sur le bandeau de disposition".into()
+            "focus sur l'indicateur de disposition".into()
         })?;
     }
     actif(f).terminal().terminal().grab_focus();
@@ -764,9 +783,9 @@ fn pas_d_annonce_au_debut(p: &Rc<Pupitre>) -> Resultat {
     Ok(())
 }
 
-/// Chaque onglet a son bandeau : un nouvel onglet porte le texte courant, un onglet
-/// détaché dans une autre fenêtre garde le sien et suit les changements.
-fn bandeau_par_onglet(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
+/// Un indicateur par fenêtre : un nouvel onglet n'en ajoute pas ; un onglet détaché dans
+/// une nouvelle fenêtre y trouve l'indicateur de celle-ci, qui suit les changements.
+fn bandeau_par_fenetre(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
     let s = p.disposition();
     s.changer_pour_tests(&[FR_DVORAK, EN_US], 0);
     let n0 = f.onglets().len();
@@ -775,21 +794,16 @@ fn bandeau_par_onglet(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
     verifier(ok, || "pas de deuxième onglet".into())?;
     let res = (|| {
         let nouveau = actif(f);
-        let b = nouveau.bandeau_clavier();
-        verifier(b.label() == FR_DVORAK && b.is_visible(), || {
-            format!("bandeau du nouvel onglet : {:?}", b.label())
+        let b = f.bandeau_clavier();
+        verifier(b.pays() == Some("fr") && b.est_visible(), || {
+            format!("indicateur après un nouvel onglet : {:?}", b.pays())
         })?;
         let avant = s.annonces().len();
         s.changer_pour_tests(&[FR_DVORAK, EN_US], 1);
         verifier(s.annonces().len() == avant + 1, || {
             "plusieurs annonces avec plusieurs onglets".into()
         })?;
-        for o in f.onglets() {
-            verifier(o.bandeau_clavier().label() == EN_US, || {
-                "bandeau d'un onglet pas à jour".into()
-            })?;
-        }
-        // Détacher : l'onglet change de fenêtre avec son bandeau.
+        // Détacher : la nouvelle fenêtre a son propre indicateur, à jour.
         let id = nouveau.terminal().id();
         let avant_detache = f.onglets().len();
         f.detacher_onglet(id);
@@ -797,18 +811,18 @@ fn bandeau_par_onglet(p: &Rc<Pupitre>, f: &FenetrePupitre) -> Resultat {
         verifier(f.onglets().len() == avant_detache - 1, || {
             "onglet non détaché".into()
         })?;
-        s.changer_pour_tests(&[FR_DVORAK, EN_US], 0);
-        verifier(nouveau.bandeau_clavier().label() == FR_DVORAK, || {
-            "bandeau de l'onglet détaché ne suit pas".into()
+        let autre = p
+            .fenetres()
+            .into_iter()
+            .find(|fen| fen.fenetre() != f.fenetre())
+            .ok_or("pas de fenêtre pour l'onglet détaché")?;
+        verifier(autre.bandeau_clavier().pays() == Some("us"), || {
+            "indicateur de la nouvelle fenêtre pas à jour".into()
         })?;
-        let carnet_detache = nouveau.widget().ancestor(gtk::Notebook::static_type());
+        s.changer_pour_tests(&[FR_DVORAK, EN_US], 0);
         verifier(
-            carnet_detache.is_some() && carnet_detache.as_ref() != Some(f.carnet().upcast_ref()),
-            || "l'onglet détaché est resté dans la fenêtre d'origine".into(),
-        )?;
-        verifier(
-            f.bandeau_clavier().is_some_and(|b| b.label() == FR_DVORAK),
-            || "bandeau de l'onglet resté ne suit pas".into(),
+            autre.bandeau_clavier().texte() == "Dvorak" && f.bandeau_clavier().texte() == "Dvorak",
+            || "un indicateur ne suit pas le changement".into(),
         )
     })();
     for fen in p.fenetres() {

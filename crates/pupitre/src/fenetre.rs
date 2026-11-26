@@ -7,7 +7,7 @@
 //! bureau) ; elles sont rattachées et leur tampon de relecture est rejoué.
 
 use crate::apparence::{suivre_preference_systeme, theme_systeme, Preference};
-use crate::clavier::SuiviDisposition;
+use crate::clavier::{BandeauDisposition, SuiviDisposition};
 use crate::client::{connect_or_spawn_at, Client, CONNEXION_PERDUE};
 use crate::commandes::{doit_annoncer, texte_annonce, Sens};
 use crate::demande::{ouvrir_demande, DemandeAffichee};
@@ -71,10 +71,8 @@ const TAILLE_DE_SECOURS: i32 = 11;
 /// Un onglet : un terminal et son étiquette (titre ou nom choisi, modifiable sur place).
 pub struct Onglet {
     terminal: TerminalOnglet,
-    /// Page du carnet : le bandeau de disposition du clavier, puis le terminal.
+    /// Page du carnet : le terminal.
     page: gtk::Box,
-    /// Bandeau de disposition de cet onglet (suivi par `SuiviDisposition`).
-    disposition: gtk::Label,
     /// Tête d'onglet : l'étiquette, ou la saisie du nom pendant un renommage. Une boîte
     /// et non une GtkStack : GTK 4.18 publie l'enfant caché d'une GtkStack avec une
     /// taille aberrante, et Orca boucle sans fin dessus (revue à plat).
@@ -125,11 +123,6 @@ impl Onglet {
 
     pub fn widget(&self) -> gtk::Widget {
         self.page.clone().upcast()
-    }
-
-    /// Bandeau de disposition du clavier, en tête de la page de l'onglet.
-    pub fn bandeau_clavier(&self) -> gtk::Label {
-        self.disposition.clone()
     }
 
     /// Une commande tourne au premier plan dans le shell.
@@ -1370,6 +1363,8 @@ pub struct FenetreInterne {
     menu: gtk::MenuButton,
     /// Bouton « + » (même action que `win.nouvel-onglet`), à gauche du menu.
     bouton_plus: gtk::Button,
+    /// Indicateur de disposition du clavier, dans la barre d'onglets.
+    disposition: BandeauDisposition,
     /// Sous-menu « Nouvel onglet avec » (refait quand les réglages changent).
     sous_menu_shells: gio::Menu,
     /// Raccourcis affichés dans le menu (refait quand ils changent).
@@ -1408,7 +1403,10 @@ impl FenetrePupitre {
         let table = pupitre.raccourcis.borrow().clone();
         let (menu, sous_menu_shells) = bouton_menu(&table);
         let bouton_plus = bouton_nouvel_onglet(&table);
+        // Disposition du clavier à droite de la barre d'onglets, avant « + » et le menu.
+        let disposition = pupitre.disposition.creer_bandeau();
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        actions.append(&disposition.widget());
         actions.append(&bouton_plus);
         actions.append(&menu);
         carnet.set_action_widget(&actions, gtk::PackType::End);
@@ -1429,6 +1427,7 @@ impl FenetrePupitre {
             recherche,
             menu,
             bouton_plus,
+            disposition,
             sous_menu_shells,
             raccourcis_du_menu: RefCell::new(table),
             garder_ouverte: Cell::new(false),
@@ -1462,9 +1461,9 @@ impl FenetrePupitre {
         f
     }
 
-    /// Bandeau de disposition de l'onglet actif (en tête de sa page, sous la barre d'onglets).
-    pub fn bandeau_clavier(&self) -> Option<gtk::Label> {
-        self.onglet_actif().map(|o| o.bandeau_clavier())
+    /// Indicateur de disposition du clavier de la fenêtre (à droite de la barre d'onglets).
+    pub fn bandeau_clavier(&self) -> BandeauDisposition {
+        self.0.disposition.clone()
     }
 
     /// Carnet d'onglets (barre d'onglets et terminaux).
@@ -2224,14 +2223,11 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
     tete.append(&etiquette);
     tete.append(&entree);
 
-    let disposition = p.disposition.creer_bandeau();
     let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    page.append(&disposition);
     page.append(terminal.widget());
     let o = Rc::new(Onglet {
         terminal,
         page,
-        disposition,
         tete,
         etiquette,
         entree,

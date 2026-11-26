@@ -46,6 +46,7 @@ const ANNONCES: &[(&str, &str)] = &[
 ];
 
 const BANDEAUX: &[(&str, &str)] = &[
+    ("drapeau", "reglages-bandeau-drapeau"),
     ("nom", "reglages-bandeau-nom"),
     ("code", "reglages-bandeau-code"),
     ("masque", "reglages-bandeau-masque"),
@@ -369,6 +370,7 @@ fn remplir(champs: &gtk::Box, config: &Config, etat: &gtk::Label) {
         config.copie_selection,
     );
     let bandeau = match config.bandeau_clavier {
+        BandeauClavier::Drapeau => "drapeau",
         BandeauClavier::Nom => "nom",
         BandeauClavier::Code => "code",
         BandeauClavier::Masque => "masque",

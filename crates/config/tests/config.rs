@@ -424,10 +424,11 @@ fn notifications_lues() -> R {
 
 #[test]
 fn config_bandeau_clavier() -> R {
-    assert_eq!(Config::default().bandeau_clavier, BandeauClavier::Nom);
+    assert_eq!(Config::default().bandeau_clavier, BandeauClavier::Drapeau);
     let d = tempfile::tempdir()?;
     let chemin = d.path().join("pupitre.toml");
     for (texte, attendu) in [
+        ("drapeau", BandeauClavier::Drapeau),
         ("nom", BandeauClavier::Nom),
         ("code", BandeauClavier::Code),
         ("masque", BandeauClavier::Masque),

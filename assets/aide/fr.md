@@ -163,11 +163,14 @@ Tout Pupitre s'utilise au clavier.
 - **Orca** lit le texte du terminal, le nom des onglets, les menus, les dialogues et chaque
   message de Pupitre. Quand le focus arrive sur la barre d'onglets, Orca indique aussi les
   onglets qui signalent quelque chose (cloche, commande finie, notification).
-- **Disposition du clavier** : une ligne entre la barre d'onglets et le terminal indique la disposition en
-  cours (par exemple « French (Dvorak) »). Chaque changement de disposition est annoncé :
-  « Disposition du clavier : French (Dvorak) », même si la ligne est masquée. Elle n'est
-  pas dans le tour de Ctrl+Tab ; le réglage `bandeau_clavier` choisit le nom complet, un
-  code court (« fr dvorak ») ou aucun affichage.
+- **Disposition du clavier** : à droite de la barre d'onglets, avant « + », le drapeau du pays
+  indique la disposition en cours, suivi de la variante quand ce n'est pas la disposition usuelle
+  du pays (par exemple le drapeau français et « Dvorak » ; le drapeau seul pour l'AZERTY). Un pays
+  non reconnu affiche le nom complet. Chaque changement de disposition est annoncé :
+  « Disposition du clavier : French (Dvorak) », même si l'indicateur est masqué ; en revue
+  d'écran, Orca lit ce même nom. L'indicateur n'est pas dans le tour de Ctrl+Tab ; le réglage
+  `bandeau_clavier` choisit le drapeau (par défaut), le nom complet, un code court
+  (« fr dvorak ») ou aucun affichage.
 - **Dialogues** : Échap annule toujours ; le bouton par défaut est le choix sans risque.
 - **Focus visible** : l'élément actif est toujours encadré.
 - Les informations ne passent jamais par un seul canal : une couleur ou un symbole est

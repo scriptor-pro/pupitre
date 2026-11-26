@@ -124,9 +124,10 @@ PY
   kill "$ecoute" 2>/dev/null
   verdict "fin de commande annoncée (événement d'annonce AT-SPI après sleep 6)" '^annonce.Commande terminée en 6 s\.$' "$R/annonces"
 
-  # Disposition lue : le bandeau de disposition du clavier (rôle « status », exposé par
-  # GTK comme « status bar », sans nom ni description : l'infobulle n'est pas transmise)
-  # a un texte non vide dans l'arbre d'accessibilité.
+  # Disposition lue : l'indicateur de disposition du clavier (rôle « status », exposé par
+  # GTK comme « status bar », sans nom : GTK 4.18 n'en transmet pas pour ce rôle) contient
+  # une étiquette nommée « Disposition du clavier : … » (ce que lit Orca ; l'écran montre
+  # le drapeau).
   python3 - > "$R/disposition" 2>&1 <<'PY'
 import pyatspi
 def voir(n, prof=0):
@@ -134,7 +135,10 @@ def voir(n, prof=0):
         return
     try:
         if n.getRoleName() == "status bar":
-            print(f"bandeau « {n.queryText().getText(0, -1)} »")
+            for i in range(n.childCount):
+                e = n.getChildAtIndex(i)
+                if e is not None and e.name:
+                    print(f"bandeau « {e.name} »")
     except Exception:
         pass
     for i in range(min(n.childCount, 30)):
@@ -154,7 +158,7 @@ PY
      && [ -n "$claviers" ] && ! echo "$claviers" | grep -qv 'virtual_keyboard'; then
     echo "  s.o.    disposition lue : seul clavier simulé ($claviers), bandeau caché comme prévu"
   else
-    verdict "disposition lue : bandeau du clavier non vide" '^bandeau « [^ »]' "$R/disposition"
+    verdict "disposition lue : nom de l'indicateur du clavier" '^bandeau « Disposition du clavier : [^ »]' "$R/disposition"
   fi
 
   # Bulle de fin de commande : fenêtre non active (une fenêtre de Pupitre prend le focus),
