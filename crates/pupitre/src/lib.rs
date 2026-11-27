@@ -13,6 +13,7 @@ pub mod demande;
 pub mod fenetre;
 pub mod messages;
 pub mod notifications;
+pub mod pointeur;
 pub mod polices;
 pub mod preferences;
 pub mod raccourcis;

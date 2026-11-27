@@ -44,6 +44,9 @@ fn main() {
     ex.lancer("apropos_unique", || apropos_unique(&pupitre));
     ex.lancer("apropos_echap_ferme", || apropos_echap(&pupitre));
     ex.lancer("menu_se_termine_par_a_propos", || menu_fin(&pupitre));
+    ex.lancer("menu_ignore_le_pointeur_immobile", || {
+        menu_pointeur_immobile(&pupitre)
+    });
     ex.lancer("bouton_nouvel_onglet", || bouton(&pupitre));
     ex.lancer("bouton_dans_le_cycle_ctrl_tab", || cycle(&pupitre));
     drop(pupitre);
@@ -258,6 +261,36 @@ fn menu_fin(p: &Rc<Pupitre>) -> Resultat {
             && items[n - 1] == ("À propos de Pupitre".into(), "win.a-propos".into()),
         || format!("« À propos » devrait suivre « Aide » en fin de menu : {items:?}"),
     )
+}
+
+/// Menu ouvert : ses entrées ignorent le pointeur tant qu'il n'a pas bougé (le pointeur posé là
+/// où le menu s'affiche ne lui vole pas le focus du clavier).
+fn menu_pointeur_immobile(p: &Rc<Pupitre>) -> Resultat {
+    let f = premiere_fenetre(p)?;
+    let bouton = f.bouton_menu();
+    let menu = bouton.popover().ok_or("pas de menu")?;
+    let contenu = menu.child().ok_or("menu sans contenu")?;
+    contenu.set_can_target(true);
+    bouton.popup();
+    attendre(Duration::from_secs(5), || menu.is_visible());
+    verifier(menu.is_visible(), || "menu non ouvert".into())?;
+    let immobile = !contenu.can_target();
+    bouton.popdown();
+    attendre(Duration::from_secs(5), || !menu.is_visible());
+    verifier(immobile, || {
+        "entrées du menu sensibles au pointeur dès l'ouverture".into()
+    })?;
+    // Le menu du clic droit sur un onglet est protégé de même : il est construit à chaque
+    // fois, on vérifie la fonction partagée sur un menu neuf.
+    let neuf = gtk::PopoverMenu::from_model(Some(&gtk::gio::Menu::new()));
+    pupitre::pointeur::ignorer_pointeur_immobile(&neuf);
+    neuf.set_parent(f.fenetre());
+    neuf.popup();
+    attendre(Duration::from_secs(5), || neuf.is_visible());
+    let ok = neuf.child().is_some_and(|c| !c.can_target());
+    neuf.popdown();
+    neuf.unparent();
+    verifier(ok, || "fonction partagée sans effet".into())
 }
 
 fn texte(o: &Onglet) -> String {

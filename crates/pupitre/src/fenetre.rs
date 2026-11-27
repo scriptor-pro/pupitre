@@ -1622,6 +1622,10 @@ impl FenetrePupitre {
         self.0
             .menu
             .set_menu_model(Some(&construire_menu(&table, &self.0.sous_menu_shells)));
+        // GTK crée un nouveau menu pour le nouveau modèle : il doit être protégé à son tour.
+        if let Some(menu) = self.0.menu.popover() {
+            crate::pointeur::ignorer_pointeur_immobile(&menu);
+        }
         self.0
             .bouton_plus
             .set_tooltip_text(Some(&infobulle_nouvel_onglet(&table)));
@@ -2318,6 +2322,7 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
             1 if n == 2 => o.commencer_renommage(),
             3 => {
                 let menu = gtk::PopoverMenu::from_model(Some(&menu_onglet()));
+                crate::pointeur::ignorer_pointeur_immobile(&menu);
                 menu.set_parent(&o.tete);
                 menu.set_pointing_to(Some(&gdk::Rectangle::new(x as i32, y as i32, 1, 1)));
                 menu.connect_closed(|m| {
@@ -2549,6 +2554,9 @@ fn bouton_menu(table: &TableRaccourcis) -> (gtk::MenuButton, gio::Menu) {
         .primary(false)
         .build();
     b.update_property(&[gtk::accessible::Property::Label(&tr("menu-nom"))]);
+    if let Some(menu) = b.popover() {
+        crate::pointeur::ignorer_pointeur_immobile(&menu);
+    }
     (b, sous_menu_shells)
 }
 
