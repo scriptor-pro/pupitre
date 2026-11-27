@@ -59,7 +59,7 @@ Aucune ligne de code avant ce résultat (spec §4.1).
   - `pub fn cible_depuis_ssh_g(sortie: &str, alias: &str) -> Option<CibleSsh>` (lignes `user …`, `hostname …`)
   - `pub fn cible_depuis_ligne(argv: &[String], alias: &str, utilisateur_local: &str) -> CibleSsh`
   - `pub const ELEVATEURS: &[&str] = &["sudo", "su", "doas", "run0", "pkexec"];`
-  - `pub const AIDES_AUTHENTIFICATION: &[&str] = &["unix_chkpwd", "unix_update", "polkit-agent-helper-1"];` (processus ignorés : uid réel 0 pendant la vérification du mot de passe, mesure de la Task 1)
+  - `pub const AIDES_AUTHENTIFICATION: &[&str] = &["unix_chkpwd", "unix_update", "polkit-agent-helper-1"];` (processus ignorés : uid réel 0 pendant la vérification du mot de passe, mesure de la Task 1 ; comparés à `comm`, tronqué par le noyau à 15 caractères : comparer au préfixe de 15 caractères de chaque nom)
   - Uniquement en compilation de débogage : `ProcReel` traite comme uid réel 0 un processus dont `comm` égale la variable d'environnement `PUPITRE_FOND_ROOT_COMM` (sert aux tests d'interface et Orca ; `#[cfg(debug_assertions)]`).
 
 - [ ] **Step 1 : Écrire les tests** avec un faux `Processus` (table en mémoire) :
