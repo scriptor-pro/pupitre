@@ -86,3 +86,7 @@ harness = false
 [[test]]
 name = "gui_reglages"
 harness = false
+
+[[test]]
+name = "gui_mode"
+harness = false

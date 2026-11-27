@@ -2,9 +2,14 @@
 //! Mode d'un onglet (root, SSH, admin) côté fenêtre : combinaison du mode envoyé par le fond,
 //! de la détection de root distant et de la liste des administrateurs ; textes associés.
 
-use pupitre_config::ReglagesModes;
+use gtk::prelude::*;
+use pupitre_config::{couleurs_modes, CouleursModes, ReglagesModes, Rgb, Theme};
 use pupitre_i18n::{t, ta, ArgI18n};
 use pupitre_proto::CibleSsh;
+use std::cell::RefCell;
+
+/// Classe CSS de la boîte qui contient le terminal d'un onglet ROOT (cadre rayé).
+pub const CLASSE_CADRE_ROOT: &str = "cadre-root";
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Genre {
@@ -65,7 +70,8 @@ pub fn ressemble_a_root(titre: Option<&str>, ligne_curseur: &str) -> bool {
     ligne_curseur.starts_with("root@") || ligne_curseur.trim_end().ends_with('#')
 }
 
-fn cible_texte(c: &CibleSsh) -> String {
+/// « utilisateur@alias ».
+pub fn cible_texte(c: &CibleSsh) -> String {
     format!("{}@{}", c.utilisateur, c.alias)
 }
 
@@ -103,6 +109,126 @@ pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
         // Ssh ou Admin sans cible : ne devrait pas arriver, on retombe sur le titre.
         _ => titre.to_string(),
     }
+}
+
+/// Titre affiché par l'étiquette, sans symboles ni mot de mode : la cible en SSH et ADMIN,
+/// l'alias en root distant, sinon le titre (ou le nom donné par l'utilisateur).
+pub fn titre_sans_symboles(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
+    match (&mode.cible, renomme) {
+        (Some(c), false) if mode.genre == Genre::Root => c.alias.clone(),
+        (Some(c), false) if mode.genre != Genre::Aucun => cible_texte(c),
+        _ => titre.to_string(),
+    }
+}
+
+/// Classe CSS de l'étiquette d'onglet pour ce genre.
+pub fn classe_css(genre: Genre) -> Option<&'static str> {
+    match genre {
+        Genre::Aucun => None,
+        Genre::Ssh => Some("mode-ssh"),
+        Genre::Admin => Some("mode-admin"),
+        Genre::Root => Some("mode-root"),
+    }
+}
+
+/// Toutes les classes d'étiquette (pour les retirer).
+pub const CLASSES: [&str; 3] = ["mode-ssh", "mode-admin", "mode-root"];
+
+/// Feuille de style des étiquettes de mode et du cadre ROOT (jamais animée).
+pub fn css(c: &CouleursModes) -> String {
+    let etiquette = "padding: 1px 8px; border-radius: 4px;";
+    format!(
+        ".mode-ssh {{ background-color: {}; color: {}; {etiquette} }}\n\
+         .mode-admin {{ background-color: {}; color: {}; {etiquette} font-weight: bold; }}\n\
+         .mode-root {{ background-color: {}; color: {}; {etiquette} font-weight: bold; \
+         border: 2px dashed {}; }}\n\
+         .{CLASSE_CADRE_ROOT} {{ padding: 7px; background-image: \
+         repeating-linear-gradient(135deg, {a} 0px, {a} 8px, {b} 8px, {b} 16px); }}\n",
+        c.ssh.fond,
+        c.ssh.texte,
+        c.admin.fond,
+        c.admin.texte,
+        c.root.fond,
+        c.root.texte,
+        c.root.texte,
+        a = c.rayure_a,
+        b = c.rayure_b,
+    )
+}
+
+thread_local! {
+    /// Un seul fournisseur pour l'affichage, rechargé à chaque changement de couleurs.
+    static STYLE: RefCell<Option<(gtk::CssProvider, CouleursModes)>> = const { RefCell::new(None) };
+}
+
+/// Couleur de la barre d'onglets : `window_bg_color` du thème GTK, sinon `theme_bg_color`,
+/// sinon le fond du thème de Pupitre.
+pub fn couleur_barre(widget: Option<&gtk::Widget>, theme: &Theme) -> Rgb {
+    let lue = widget.and_then(|w| {
+        // `StyleContext` est déprécié depuis GTK 4.10 sans remplaçant pour les couleurs
+        // nommées du thème ; il reste fonctionnel.
+        #[allow(deprecated)]
+        let contexte = w.style_context();
+        #[allow(deprecated)]
+        let couleur = contexte
+            .lookup_color("window_bg_color")
+            .or_else(|| contexte.lookup_color("theme_bg_color"));
+        couleur
+    });
+    match lue {
+        Some(c) => {
+            let canal = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            Rgb {
+                r: canal(c.red()),
+                g: canal(c.green()),
+                b: canal(c.blue()),
+            }
+        }
+        None => theme.fond,
+    }
+}
+
+/// Recalcule les couleurs des modes pour `theme` sur la barre `barre` et recharge le style.
+pub fn appliquer_couleurs(theme: &Theme, barre: Rgb) {
+    let couleurs = couleurs_modes(theme, barre);
+    let Some(affichage) = gtk::gdk::Display::default() else {
+        return;
+    };
+    STYLE.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.as_ref().is_some_and(|(_, c)| *c == couleurs) {
+            return;
+        }
+        let fournisseur = match s.take() {
+            Some((f, _)) => f,
+            None => {
+                let f = gtk::CssProvider::new();
+                gtk::style_context_add_provider_for_display(
+                    &affichage,
+                    &f,
+                    gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                );
+                f
+            }
+        };
+        fournisseur.load_from_string(&css(&couleurs));
+        *s = Some((fournisseur, couleurs));
+    });
+}
+
+/// Couleurs des modes en vigueur (observées par les tests).
+pub fn couleurs_actuelles() -> Option<CouleursModes> {
+    STYLE.with(|s| s.borrow().as_ref().map(|(_, c)| *c))
+}
+
+/// Feuille de style des modes chargée dans le fournisseur (observée par les tests).
+pub fn css_actuel() -> String {
+    STYLE.with(|s| {
+        s.borrow()
+            .as_ref()
+            .map(|(f, _)| f.to_str().to_string())
+            .unwrap_or_default()
+    })
 }
 
 /// Nom accessible : titre affiché sans symboles, puis le mode en mots.
@@ -179,6 +305,47 @@ pub fn prefixe_fenetre(genre: Genre) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn titres_sans_symboles() {
+        let t = titre_sans_symboles;
+        assert_eq!(t(&ModeOnglet::default(), "/etc", false), "/etc");
+        assert_eq!(
+            t(&mode(Genre::Ssh, true, false), "x", false),
+            "deploy@serveur-web"
+        );
+        assert_eq!(
+            t(&mode(Genre::Admin, true, false), "x", false),
+            "deploy@serveur-web"
+        );
+        assert_eq!(t(&mode(Genre::Root, true, true), "x", false), "serveur-web");
+        assert_eq!(t(&mode(Genre::Root, false, false), "/etc", false), "/etc");
+        assert_eq!(t(&mode(Genre::Ssh, true, false), "Prod", true), "Prod");
+    }
+
+    #[test]
+    fn classes_et_css() {
+        assert_eq!(classe_css(Genre::Aucun), None);
+        assert_eq!(classe_css(Genre::Ssh), Some("mode-ssh"));
+        assert_eq!(classe_css(Genre::Admin), Some("mode-admin"));
+        assert_eq!(classe_css(Genre::Root), Some("mode-root"));
+        let theme = pupitre_config::theme_contraste_sombre();
+        let c = pupitre_config::couleurs_modes(&theme, theme.fond);
+        let css = css(&c);
+        assert!(css.contains(&format!(
+            ".mode-ssh {{ background-color: {}; color: {};",
+            c.ssh.fond, c.ssh.texte
+        )));
+        assert!(css.contains(&format!("border: 2px dashed {};", c.root.texte)));
+        assert!(css.contains(&format!(
+            "repeating-linear-gradient(135deg, {a} 0px, {a} 8px, {b} 8px, {b} 16px)",
+            a = c.rayure_a,
+            b = c.rayure_b
+        )));
+        assert!(css.contains(".cadre-root { padding: 7px;"));
+        // Jamais animé.
+        assert!(!css.contains("animation") && !css.contains("transition"));
+    }
+
     use super::*;
 
     fn cible() -> CibleSsh {

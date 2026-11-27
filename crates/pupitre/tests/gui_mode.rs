@@ -1,0 +1,465 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Tests graphiques du mode des onglets (SSH, ADMIN, ROOT) : étiquette, couleur, cadre,
+//! titre de la fenêtre, nom accessible. Lancés par `scripts/test-x11.sh` et
+//! `scripts/test-wayland.sh` ; ignorés sinon.
+//!
+//! Le vrai processus de fond tourne avec deux faux programmes en tête de son `PATH` :
+//! `faux-root` (compté comme root grâce à `PUPITRE_FOND_ROOT_COMM`, build de débogage) et un
+//! faux `ssh` compilé (un vrai exécutable : le fond lit sa ligne de commande) qui répond à
+//! `-G` et sinon lance un `sh` interactif sans invite, où l'on « imite » le serveur.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+mod commun;
+
+use commun::*;
+use gtk::glib;
+use gtk::prelude::*;
+use pupitre::fenetre::{FenetrePupitre, Onglet, Pupitre};
+use pupitre::mode::{self, Genre};
+use pupitre::notifications::Indicateur;
+use pupitre::polices::{dossier_polices, enregistrer_polices_embarquees};
+use pupitre_config::{
+    couleurs_modes, theme_clair, theme_contraste_sombre, Config, ReglagesModes, ThemeChoix,
+};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::Duration;
+use vte4::prelude::*;
+
+const NOM_APPLI: &str = "pupitre-test-mode";
+const DELAI: Duration = Duration::from_secs(10);
+
+fn main() {
+    if !actives() {
+        return;
+    }
+    bus_prive();
+    compiler();
+    let _perso = isoler_dossiers();
+    let faux = faux_programmes();
+    assert!(enregistrer_polices_embarquees(&dossier_polices().unwrap()));
+    glib::set_prgname(Some(NOM_APPLI));
+    glib::set_application_name(NOM_APPLI);
+    gtk::init().unwrap();
+
+    let dossier = tempfile::tempdir().unwrap();
+    let socket = dossier.path().join("pupitre/fond.sock");
+    let app = gtk::Application::builder()
+        .application_id("fr.pupitre.TestMode")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(gtk::gio::Cancellable::NONE).unwrap();
+    let p = Pupitre::demarrer(&app, socket.clone(), config(true, &[]));
+    let pret = attendre(DELAI, || {
+        p.fenetres().first().is_some_and(|f| f.onglets().len() == 1)
+    });
+    assert!(pret, "pas de fenêtre au démarrage");
+    let b = Banc {
+        p: p.clone(),
+        f: p.fenetres()[0].clone(),
+        faux: faux.path().to_path_buf(),
+    };
+
+    let mut ex = Executeur::new();
+    ex.lancer("onglet_ssh", || onglet_ssh(&b));
+    ex.lancer("onglet_admin", || onglet_admin(&b));
+    ex.lancer("onglet_root_local", || onglet_root_local(&b));
+    ex.lancer("root_distant_par_invite", || root_distant_par_invite(&b));
+    ex.lancer("root_distant_ignore_ecran_alterne", || {
+        root_distant_ignore_ecran_alterne(&b)
+    });
+    ex.lancer("marques_avant_le_mode", || marques_avant_le_mode(&b));
+    ex.lancer("indiquer_faux", || indiquer_faux(&b));
+    ex.lancer("couleurs_recalculees_au_changement_de_theme", || {
+        couleurs_theme(&b)
+    });
+    ex.lancer("mode_suit_l_onglet_detache", || mode_suit_detache(&b));
+    drop(b);
+    drop(p);
+    fermer_sessions(&socket);
+    ex.conclure();
+}
+
+/// Dossier des faux programmes, placé en tête du `PATH` du fond (lancé par ce processus).
+fn faux_programmes() -> tempfile::TempDir {
+    use std::os::unix::fs::PermissionsExt;
+    let dossier = tempfile::tempdir().unwrap();
+    let racine_faux = dossier.path();
+    let faux_root = racine_faux.join("faux-root");
+    std::fs::write(&faux_root, "#!/bin/sh\nsh +m\nexit $?\n").unwrap();
+    std::fs::set_permissions(&faux_root, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // `sh +m` : pas de contrôle des tâches, le shell reste dans le groupe du faux `ssh`
+    // (le fond cherche `ssh` parmi les processus du groupe au premier plan).
+    let source = racine_faux.join("faux_ssh.rs");
+    std::fs::write(
+        &source,
+        "fn main() {\n\
+             if std::env::args().nth(1).as_deref() == Some(\"-G\") {\n\
+                 print!(\"user deploy\\nhostname 10.0.0.5\\n\");\n\
+                 return;\n\
+             }\n\
+             let code = std::process::Command::new(\"sh\")\n\
+                 .arg(\"+m\")\n\
+                 .env(\"PS1\", \"\")\n\
+                 .status()\n\
+                 .ok()\n\
+                 .and_then(|s| s.code())\n\
+                 .unwrap_or(1);\n\
+             std::process::exit(code);\n\
+         }\n",
+    )
+    .unwrap();
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    let ok = std::process::Command::new(rustc)
+        .arg(&source)
+        .arg("-o")
+        .arg(racine_faux.join("ssh"))
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok, "compilation du faux ssh");
+    let ancien = std::env::var("PATH").unwrap_or_default();
+    std::env::set_var("PATH", format!("{}:{ancien}", racine_faux.display()));
+    std::env::set_var("PUPITRE_FOND_ROOT_COMM", "faux-root");
+    dossier
+}
+
+fn config(indiquer: bool, admins: &[&str]) -> Config {
+    Config {
+        modes: ReglagesModes {
+            indiquer,
+            admins: admins.iter().map(|s| s.to_string()).collect(),
+        },
+        ..Config::default()
+    }
+}
+
+struct Banc {
+    p: Rc<Pupitre>,
+    f: FenetrePupitre,
+    faux: PathBuf,
+}
+
+impl Banc {
+    /// Nouvel onglet dans la fenêtre principale, actif, dont le shell répond.
+    fn nouvel_onglet(&self) -> Result<Rc<Onglet>, String> {
+        let avant = self.f.onglets().len();
+        WidgetExt::activate_action(self.f.fenetre(), "win.nouvel-onglet", None)
+            .map_err(|e| e.to_string())?;
+        verifier(
+            attendre(DELAI, || self.f.onglets().len() == avant + 1),
+            || "nouvel onglet jamais ouvert".into(),
+        )?;
+        let o = self.f.onglet_actif().ok_or("aucun onglet actif")?;
+        verifier(executer(&o, "echo pret-$((2+2))", "pret-4"), || {
+            format!("le shell ne répond pas : {:?}", texte(&o))
+        })?;
+        Ok(o)
+    }
+
+    fn programme(&self, nom: &str) -> String {
+        self.faux.join(nom).display().to_string()
+    }
+
+    /// Nouvel onglet connecté au faux serveur (mode SSH reçu du fond).
+    fn onglet_ssh(&self) -> Result<Rc<Onglet>, String> {
+        let o = self.nouvel_onglet()?;
+        taper(&o, &format!("{} serveur-web", self.programme("ssh")));
+        attendre_genre(&o, Genre::Ssh)?;
+        Ok(o)
+    }
+}
+
+fn texte(o: &Onglet) -> String {
+    o.terminal()
+        .terminal()
+        .text_format(vte4::Format::Text)
+        .map(|s| s.to_string())
+        .unwrap_or_default()
+}
+
+fn taper(o: &Onglet, commande: &str) {
+    o.terminal()
+        .terminal()
+        .feed_child(format!("{commande}\n").as_bytes());
+}
+
+fn executer(o: &Onglet, commande: &str, motif: &str) -> bool {
+    taper(o, commande);
+    attendre(DELAI, || texte(o).contains(motif))
+}
+
+fn attendre_genre(o: &Onglet, g: Genre) -> Resultat {
+    verifier(attendre(DELAI, || o.mode().genre == g), || {
+        format!(
+            "mode {:?} attendu, obtenu {:?} ; écran : {:?}",
+            g,
+            o.mode(),
+            texte(o)
+        )
+    })
+}
+
+fn etiquette(f: &FenetrePupitre, o: &Onglet) -> Option<gtk::Label> {
+    f.carnet()
+        .tab_label(&o.widget())?
+        .downcast::<gtk::Box>()
+        .ok()?
+        .first_child()?
+        .downcast::<gtk::Label>()
+        .ok()
+}
+
+fn fenetre_de(p: &Pupitre, o: &Rc<Onglet>) -> Option<FenetrePupitre> {
+    p.fenetres()
+        .into_iter()
+        .find(|f| f.onglets().iter().any(|x| Rc::ptr_eq(x, o)))
+}
+
+fn titre_fenetre(f: &FenetrePupitre) -> String {
+    f.fenetre()
+        .title()
+        .map(|t| t.to_string())
+        .unwrap_or_default()
+}
+
+/// Classes de mode portées par l'étiquette.
+fn classes_mode(l: &gtk::Label) -> Vec<String> {
+    l.css_classes()
+        .iter()
+        .map(|c| c.to_string())
+        .filter(|c| c.starts_with("mode-"))
+        .collect()
+}
+
+fn onglet_ssh(b: &Banc) -> Resultat {
+    let o = b.onglet_ssh()?;
+    let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+    verifier(l.text() == "⇄ deploy@serveur-web", || {
+        format!("étiquette « {} »", l.text())
+    })?;
+    verifier(classes_mode(&l) == ["mode-ssh"], || {
+        format!("classes {:?}", classes_mode(&l))
+    })?;
+    let t = titre_fenetre(&b.f);
+    verifier(t.contains("deploy@serveur-web"), || {
+        format!("titre de fenêtre « {t} »")
+    })?;
+    let bulle = l.tooltip_text().map(|t| t.to_string()).unwrap_or_default();
+    verifier(bulle == "Connexion SSH à deploy@serveur-web", || {
+        format!("infobulle « {bulle} »")
+    })?;
+    let nom = o.nom_accessible();
+    verifier(nom == "deploy@serveur-web, connexion SSH", || {
+        format!("nom accessible « {nom} »")
+    })?;
+    verifier(!o.widget().has_css_class("cadre-root"), || {
+        "cadre ROOT sur un onglet SSH".into()
+    })?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)?;
+    verifier(classes_mode(&l).is_empty(), || {
+        format!("classes restées : {:?}", classes_mode(&l))
+    })
+}
+
+fn onglet_admin(b: &Banc) -> Resultat {
+    b.p.appliquer_config(Ok(config(true, &["deploy"])));
+    let r = (|| {
+        let o = b.nouvel_onglet()?;
+        taper(&o, &format!("{} serveur-web", b.programme("ssh")));
+        attendre_genre(&o, Genre::Admin)?;
+        let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+        verifier(l.text() == "⚑ ADMIN · ⇄ deploy@serveur-web", || {
+            format!("étiquette « {} »", l.text())
+        })?;
+        verifier(classes_mode(&l) == ["mode-admin"], || {
+            format!("classes {:?}", classes_mode(&l))
+        })?;
+        let t = titre_fenetre(&b.f);
+        verifier(t.starts_with("ADMIN · "), || {
+            format!("titre de fenêtre « {t} »")
+        })?;
+        taper(&o, "exit");
+        attendre_genre(&o, Genre::Aucun)
+    })();
+    b.p.appliquer_config(Ok(config(true, &[])));
+    r
+}
+
+fn onglet_root_local(b: &Banc) -> Resultat {
+    let o = b.nouvel_onglet()?;
+    taper(&o, &b.programme("faux-root"));
+    attendre_genre(&o, Genre::Root)?;
+    let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+    verifier(l.text().starts_with("⚠ ROOT · "), || {
+        format!("étiquette « {} »", l.text())
+    })?;
+    verifier(classes_mode(&l) == ["mode-root"], || {
+        format!("classes {:?}", classes_mode(&l))
+    })?;
+    verifier(o.widget().has_css_class("cadre-root"), || {
+        "pas de cadre ROOT autour du terminal".into()
+    })?;
+    let t = titre_fenetre(&b.f);
+    verifier(t.starts_with("ROOT · "), || {
+        format!("titre de fenêtre « {t} »")
+    })?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)?;
+    verifier(!o.widget().has_css_class("cadre-root"), || {
+        "cadre ROOT resté après exit".into()
+    })?;
+    verifier(classes_mode(&l).is_empty(), || {
+        format!("classes restées : {:?}", classes_mode(&l))
+    })?;
+    verifier(!l.text().contains("ROOT"), || {
+        format!("étiquette « {} »", l.text())
+    })?;
+    let t = titre_fenetre(&b.f);
+    verifier(!t.starts_with("ROOT"), || {
+        format!("titre de fenêtre « {t} »")
+    })
+}
+
+fn root_distant_par_invite(b: &Banc) -> Resultat {
+    let o = b.onglet_ssh()?;
+    taper(&o, "printf 'root@srv:~# '");
+    attendre_genre(&o, Genre::Root)?;
+    verifier(o.mode().root_distant, || format!("{:?}", o.mode()))?;
+    let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+    verifier(l.text() == "⚠ ROOT · ⇄ serveur-web", || {
+        format!("étiquette « {} »", l.text())
+    })?;
+    verifier(o.widget().has_css_class("cadre-root"), || {
+        "pas de cadre ROOT (root distant)".into()
+    })?;
+    taper(&o, "printf 'deploy@srv:~$ '");
+    attendre_genre(&o, Genre::Ssh)?;
+    verifier(!o.widget().has_css_class("cadre-root"), || {
+        "cadre ROOT resté".into()
+    })?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)
+}
+
+fn root_distant_ignore_ecran_alterne(b: &Banc) -> Resultat {
+    let o = b.onglet_ssh()?;
+    taper(&o, "printf '\\033[?1049h root@x # '");
+    verifier(attendre(DELAI, || o.terminal().ecran_alterne()), || {
+        "écran alterné jamais affiché".into()
+    })?;
+    patienter(Duration::from_millis(800));
+    let m = o.mode();
+    taper(&o, "printf '\\033[?1049l'");
+    verifier(m.genre == Genre::Ssh, || {
+        format!("écran alterné pris pour une invite root : {m:?}")
+    })?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)
+}
+
+fn marques_avant_le_mode(b: &Banc) -> Resultat {
+    let o = b.onglet_ssh()?;
+    // Fin de commande en échec vue en arrière-plan : ✗ avant le préfixe de mode.
+    taper(&o, "sleep 2; printf '\\033]133;D;1\\007'");
+    let _autre = b.nouvel_onglet()?;
+    verifier(
+        attendre(DELAI, || o.indicateur() == Indicateur::Echec),
+        || format!("indicateur {:?}", o.indicateur()),
+    )?;
+    let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+    verifier(l.text() == "✗ ⇄ deploy@serveur-web", || {
+        format!("étiquette « {} »", l.text())
+    })?;
+    let nom = o.nom_accessible();
+    verifier(nom.starts_with("deploy@serveur-web, connexion SSH"), || {
+        format!("nom accessible « {nom} »")
+    })?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)
+}
+
+fn indiquer_faux(b: &Banc) -> Resultat {
+    let o = b.onglet_ssh()?;
+    b.p.appliquer_config(Ok(config(false, &[])));
+    let r = (|| {
+        attendre_genre(&o, Genre::Aucun)?;
+        let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+        verifier(!l.text().contains('⇄'), || {
+            format!("étiquette « {} »", l.text())
+        })?;
+        verifier(classes_mode(&l).is_empty(), || {
+            format!("classes {:?}", classes_mode(&l))
+        })?;
+        let nom = o.nom_accessible();
+        verifier(!nom.contains("SSH"), || format!("nom accessible « {nom} »"))
+    })();
+    b.p.appliquer_config(Ok(config(true, &[])));
+    r?;
+    // Réactivé : la marque revient sans attendre de nouveau message du fond.
+    attendre_genre(&o, Genre::Ssh)?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)
+}
+
+fn couleurs_theme(b: &Banc) -> Resultat {
+    let sombre = Config {
+        theme: ThemeChoix::ContrasteSombre,
+        ..config(true, &[])
+    };
+    b.p.appliquer_config(Ok(sombre));
+    patienter(Duration::from_millis(300));
+    let css_sombre = mode::css_actuel();
+    let c_sombre = mode::couleurs_actuelles().ok_or("pas de couleurs de mode")?;
+    let barre = mode::couleur_barre(Some(b.f.carnet().upcast_ref()), &theme_contraste_sombre());
+    verifier(
+        c_sombre == couleurs_modes(&theme_contraste_sombre(), barre),
+        || "couleurs du thème sombre non conformes à couleurs_modes".into(),
+    )?;
+    let clair = Config {
+        theme: ThemeChoix::Clair,
+        ..config(true, &[])
+    };
+    b.p.appliquer_config(Ok(clair));
+    let change = attendre(DELAI, || mode::css_actuel() != css_sombre);
+    let c_clair = mode::couleurs_actuelles().ok_or("pas de couleurs de mode")?;
+    let barre = mode::couleur_barre(Some(b.f.carnet().upcast_ref()), &theme_clair());
+    let css = mode::css_actuel();
+    b.p.appliquer_config(Ok(config(true, &[])));
+    verifier(change, || "le CSS des modes n'a pas changé".into())?;
+    verifier(c_clair == couleurs_modes(&theme_clair(), barre), || {
+        format!("couleurs du thème clair non conformes ({c_clair:?}, barre {barre})")
+    })?;
+    // GTK relit le CSS chargé en `rgb(r,g,b)`.
+    let f = c_clair.ssh.fond;
+    let ssh = format!("background-color: rgb({},{},{})", f.r, f.g, f.b);
+    verifier(css.contains(&ssh), || {
+        format!("couleur SSH {f} absente du CSS : {css}")
+    })
+}
+
+fn mode_suit_detache(b: &Banc) -> Resultat {
+    let o = b.nouvel_onglet()?;
+    taper(&o, &b.programme("faux-root"));
+    attendre_genre(&o, Genre::Root)?;
+    b.f.detacher_onglet(o.terminal().id());
+    let ok = attendre(DELAI, || {
+        fenetre_de(&b.p, &o).is_some_and(|g| g.fenetre() != b.f.fenetre())
+    });
+    verifier(ok, || "onglet non détaché".into())?;
+    let g = fenetre_de(&b.p, &o).ok_or("fenêtre de l'onglet détaché")?;
+    let t = titre_fenetre(&g);
+    verifier(t.starts_with("ROOT · "), || {
+        format!("titre de la nouvelle fenêtre « {t} »")
+    })?;
+    verifier(o.widget().has_css_class("cadre-root"), || {
+        "cadre perdu au détachement".into()
+    })?;
+    let l = etiquette(&g, &o).ok_or("étiquette introuvable")?;
+    verifier(classes_mode(&l) == ["mode-root"], || {
+        format!("classes {:?}", classes_mode(&l))
+    })?;
+    taper(&o, "exit");
+    attendre_genre(&o, Genre::Aucun)
+}

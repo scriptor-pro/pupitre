@@ -14,6 +14,7 @@ use crate::demande::{ouvrir_demande, DemandeAffichee};
 use crate::messages::{
     annoncer_focus_une_fois_affiche, refaire_annonce_focus, ActionMessage, BandeauMessages,
 };
+use crate::mode::{self, ModeOnglet};
 use crate::notifications::{
     bulle_permise, id_bulle, Bulle, EnvoiBulle, Indicateur, SEUIL_BULLE_COMMANDE_MS,
 };
@@ -30,10 +31,10 @@ use gtk::glib;
 use gtk::prelude::*;
 use pupitre_config::{
     charger_theme, check_theme, theme_clair, theme_contraste_clair, theme_contraste_sombre,
-    theme_sombre, Config, ErreurConfig, Theme, ThemeChoix,
+    theme_sombre, Config, ErreurConfig, ReglagesModes, Theme, ThemeChoix,
 };
 use pupitre_i18n::{t as tr, ta, ArgI18n};
-use pupitre_proto::{ClientMsg, DemandeId, Genre, MarqueCommande, ServerMsg, SessionId};
+use pupitre_proto::{CibleSsh, ClientMsg, DemandeId, Genre, MarqueCommande, ServerMsg, SessionId};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -102,7 +103,20 @@ pub struct Onglet {
     /// Une réouverture du shell est demandée au fond et pas encore répondue : une seconde
     /// Entrée est ignorée (sinon le second shell resterait orphelin dans le fond).
     reouverture_en_cours: Cell<bool>,
+    /// Mode envoyé par le fond : root local et cible SSH de la session.
+    root_local: Cell<bool>,
+    ssh: RefCell<Option<CibleSsh>>,
+    /// Root distant supposé (titre ou invite du serveur, voir `mode::ressemble_a_root`).
+    root_distant: Cell<bool>,
+    /// Réglages `[modes]` en vigueur.
+    reglages_modes: RefCell<ReglagesModes>,
+    /// Mode affiché ; l'ancien est rendu par `recalculer_mode` (comparaison avant/après).
+    mode: RefCell<ModeOnglet>,
 }
+
+/// Largeur de l'étiquette d'onglet, en caractères : minimale, puis maximale.
+const LARGEUR_ETIQUETTE: i32 = 8;
+const LARGEUR_ETIQUETTE_MAX: i32 = 24;
 
 /// Annonces de commandes gardées par onglet (observées par les tests).
 const ANNONCES_GARDEES: usize = 32;
@@ -119,6 +133,11 @@ impl Onglet {
 
     pub fn terminal(&self) -> &TerminalOnglet {
         &self.terminal
+    }
+
+    /// Mode affiché de l'onglet (SSH, ADMIN, ROOT ou aucun).
+    pub fn mode(&self) -> ModeOnglet {
+        self.mode.borrow().clone()
     }
 
     pub fn widget(&self) -> gtk::Widget {
@@ -157,6 +176,7 @@ impl Onglet {
             .filter(|n| !n.is_empty())
             .map(String::from);
         *self.nom.borrow_mut() = nom;
+        self.recalculer_mode();
         self.rafraichir_titre();
     }
 
@@ -170,9 +190,88 @@ impl Onglet {
         self.indicateur.get()
     }
 
-    /// Nom accessible de l'onglet, indicateur compris (« titre, commande réussie »…).
+    /// Nom accessible de l'onglet, mode et indicateur compris (« titre, root », « titre,
+    /// commande réussie »…).
     pub fn nom_accessible(&self) -> String {
-        self.nom_pour(&self.titre())
+        self.nom_pour(&self.textes().nom_mode)
+    }
+
+    /// Textes de l'onglet selon son mode (voir `TextesOnglet`).
+    fn textes(&self) -> TextesOnglet {
+        let titre = self.titre();
+        let mode = self.mode.borrow().clone();
+        let renomme = self.nom.borrow().is_some();
+        let etiquette = mode::etiquette(&mode, &titre, renomme);
+        let base = mode::titre_sans_symboles(&mode, &titre, renomme);
+        let nom_mode = mode::nom_accessible(&mode, &base);
+        let infobulle = mode::infobulle(&mode, &base);
+        let fenetre = format!("{}{base}", mode::prefixe_fenetre(mode.genre));
+        TextesOnglet {
+            genre: mode.genre,
+            etiquette,
+            base,
+            nom_mode,
+            infobulle,
+            fenetre,
+        }
+    }
+
+    /// Titre de la fenêtre quand cet onglet est affiché (préfixe de mode compris).
+    fn titre_de_fenetre(&self) -> String {
+        titre_fenetre(&self.textes().fenetre)
+    }
+
+    /// Mode reçu du fond (root local, cible SSH) ; une autre cible efface le root distant.
+    fn definir_mode_fond(&self, root_local: bool, ssh: Option<CibleSsh>) {
+        self.root_local.set(root_local);
+        if *self.ssh.borrow() != ssh {
+            self.root_distant.set(false);
+        }
+        self.terminal.suivre_calme(ssh.is_some());
+        *self.ssh.borrow_mut() = ssh;
+        self.recalculer_root_distant();
+        self.recalculer_mode();
+    }
+
+    /// Réglages `[modes]` relus.
+    fn definir_reglages_modes(&self, r: ReglagesModes) {
+        *self.reglages_modes.borrow_mut() = r;
+        self.recalculer_mode();
+        self.rafraichir_titre();
+    }
+
+    /// Root distant : dans une session SSH, titre du programme ou, à l'écran principal,
+    /// ligne du curseur qui ressemble à une invite root.
+    fn recalculer_root_distant(&self) {
+        if self.ssh.borrow().is_none() {
+            self.root_distant.set(false);
+            return;
+        }
+        let titre = self.terminal.titre_programme();
+        let ligne = if self.terminal.ecran_alterne() {
+            String::new()
+        } else {
+            self.terminal.ligne_du_curseur()
+        };
+        self.root_distant
+            .set(mode::ressemble_a_root(titre.as_deref(), &ligne));
+    }
+
+    /// Recombine le mode ; s'il change, l'étiquette, le cadre et le titre suivent.
+    /// Rend `(avant, après)` en cas de changement (annonces : Task 8).
+    fn recalculer_mode(&self) -> Option<(ModeOnglet, ModeOnglet)> {
+        let nouveau = mode::combiner(
+            self.root_local.get(),
+            self.ssh.borrow().as_ref(),
+            self.root_distant.get(),
+            &self.reglages_modes.borrow(),
+        );
+        if *self.mode.borrow() == nouveau {
+            return None;
+        }
+        let avant = self.mode.replace(nouveau.clone());
+        self.rafraichir_titre();
+        Some((avant, nouveau))
     }
 
     fn nom_pour(&self, titre: &str) -> String {
@@ -254,37 +353,76 @@ impl Onglet {
     }
 
     fn rafraichir_titre(&self) {
-        let titre = self.titre();
+        let textes = self.textes();
         let indicateur = self.indicateur.get();
+        // Le nom accessible porte le mode en mots ; l'étiquette, son symbole et son mot.
+        let nom_mode = &textes.nom_mode;
         if indicateur != Indicateur::Aucun {
-            // La marque est doublée d'un texte pour le lecteur d'écran.
-            let nom = self.nom_pour(&titre);
+            // La marque est doublée d'un texte pour le lecteur d'écran ; elle précède le mode.
+            let nom = self.nom_pour(nom_mode);
             self.etiquette
-                .set_text(&format!("{}{titre}", indicateur.marque()));
-            self.etiquette
-                .set_tooltip_text(Some(&if self.par_cloche.get() {
-                    ta(
-                        "onglet-infobulle-cloche",
-                        &[("titre", ArgI18n::from(titre.as_str()))],
-                    )
-                } else {
-                    indicateur.infobulle(&titre)
-                }));
+                .set_text(&format!("{}{}", indicateur.marque(), textes.etiquette));
+            let bulle = if self.par_cloche.get() {
+                ta(
+                    "onglet-infobulle-cloche",
+                    &[("titre", ArgI18n::from(textes.base.as_str()))],
+                )
+            } else {
+                indicateur.infobulle(&textes.base)
+            };
+            let bulle = match &textes.infobulle {
+                Some(m) => format!("{bulle}\n{m}"),
+                None => bulle,
+            };
+            self.etiquette.set_tooltip_text(Some(&bulle));
             self.etiquette
                 .update_property(&[gtk::accessible::Property::Label(&nom)]);
             // Relu par `nom_onglet` (description du carnet).
             self.etiquette.set_widget_name(&nom);
+        } else if textes.genre != mode::Genre::Aucun {
+            self.etiquette.set_text(&textes.etiquette);
+            self.etiquette.set_tooltip_text(textes.infobulle.as_deref());
+            self.etiquette
+                .update_property(&[gtk::accessible::Property::Label(nom_mode)]);
+            self.etiquette.set_widget_name(nom_mode);
         } else {
-            self.etiquette.set_text(&titre);
-            self.etiquette.set_tooltip_text(Some(&titre));
+            self.etiquette.set_text(&textes.etiquette);
+            self.etiquette.set_tooltip_text(Some(&textes.etiquette));
             self.etiquette
                 .reset_property(gtk::AccessibleProperty::Label);
             self.etiquette.set_widget_name("");
         }
-        // Le nom accessible de l'onglet suit son étiquette ; le terminal porte le même nom.
+        // Un onglet de mode s'élargit pour que le symbole et le mot restent lisibles (la
+        // barre défile s'il le faut).
+        let largeur = if textes.genre == mode::Genre::Aucun {
+            LARGEUR_ETIQUETTE
+        } else {
+            let n = self.etiquette.text().chars().count();
+            i32::try_from(n)
+                .unwrap_or(LARGEUR_ETIQUETTE_MAX)
+                .clamp(LARGEUR_ETIQUETTE, LARGEUR_ETIQUETTE_MAX)
+        };
+        self.etiquette.set_width_chars(largeur);
+        // Couleur de l'étiquette et cadre du terminal (jamais seuls : symbole et mot).
+        let classe = mode::classe_css(textes.genre);
+        for c in mode::CLASSES {
+            if Some(c) != classe {
+                self.etiquette.remove_css_class(c);
+            }
+        }
+        if let Some(c) = classe {
+            self.etiquette.add_css_class(c);
+        }
+        if textes.genre == mode::Genre::Root {
+            self.page.add_css_class(mode::CLASSE_CADRE_ROOT);
+        } else {
+            self.page.remove_css_class(mode::CLASSE_CADRE_ROOT);
+        }
+        // Le nom accessible de l'onglet suit son étiquette ; le terminal porte le même nom
+        // (sans l'indicateur, comme avant les modes).
         self.terminal
             .terminal()
-            .update_property(&[gtk::accessible::Property::Label(&titre)]);
+            .update_property(&[gtk::accessible::Property::Label(nom_mode)]);
         // GTK ne signale pas le changement de texte de l'étiquette : les lecteurs d'écran
         // gardent l'ancien nom de l'onglet. Orca 48, voyant alors un onglet et un terminal de
         // noms différents, quitte le terminal à la sélection de l'onglet et ne lit plus sa
@@ -294,15 +432,16 @@ impl Onglet {
             .parent()
             .filter(|w| w.accessible_role() == gtk::AccessibleRole::Tab)
         {
-            let nom = self.nom_pour(&titre);
+            let nom = self.nom_pour(nom_mode);
             onglet.update_property(&[gtk::accessible::Property::Label(&nom)]);
         }
         if let Some(c) = self.carnet() {
-            c.page(&self.widget()).set_property("menu-label", &titre);
+            c.page(&self.widget())
+                .set_property("menu-label", &textes.etiquette);
             decrire_onglets(&c);
             if c.page_num(&self.widget()) == c.current_page() {
                 if let Some(f) = c.root().and_downcast::<gtk::Window>() {
-                    f.set_title(Some(&titre_fenetre(&titre)));
+                    f.set_title(Some(&titre_fenetre(&textes.fenetre)));
                 }
             }
         }
@@ -342,6 +481,8 @@ impl Onglet {
     fn marquer_termine(&self, code: Option<i32>) {
         self.termine.set(true);
         self.occupe.set(false);
+        // Plus aucun processus : ni root ni connexion.
+        self.definir_mode_fond(false, None);
         self.terminal.rendre_muet(true);
         // Une connexion ou un éditeur n'est pas un shell (Entrée ouvre alors un shell).
         let programme = matches!(*self.choix.borrow(), Choix::Commande(_));
@@ -358,6 +499,20 @@ impl Onglet {
             .on_output(format!("\r\n\x1b[0m{message}\r\n").as_bytes());
         crate::messages::annoncer(self.terminal.terminal(), &message);
     }
+}
+
+/// Textes d'un onglet selon son mode.
+struct TextesOnglet {
+    genre: mode::Genre,
+    /// Texte de l'étiquette sans indicateur (`⚠ ROOT · /etc`).
+    etiquette: String,
+    /// Titre sans symboles ni mot de mode (cible en SSH).
+    base: String,
+    /// Nom accessible avec le mode en mots, sans indicateur.
+    nom_mode: String,
+    infobulle: Option<String>,
+    /// Titre de l'onglet pour la fenêtre, préfixe de mode compris.
+    fenetre: String,
 }
 
 enum Attente {
@@ -653,7 +808,11 @@ impl Pupitre {
                 let (table, refus) = TableRaccourcis::depuis_reglages(&c.raccourcis);
                 *self.raccourcis.borrow_mut() = table;
                 self.poser_message(CLE_RACCOURCIS, (!refus.is_empty()).then(|| refus.join(" ")));
+                let modes = c.modes.clone();
                 *self.config.borrow_mut() = c;
+                for o in self.onglets.borrow().iter() {
+                    o.definir_reglages_modes(modes.clone());
+                }
             }
             Err(e) => {
                 self.poser_message(
@@ -951,6 +1110,16 @@ impl Pupitre {
         // L'aide ouverte prend aussi les nouvelles couleurs et police.
         crate::aide::definir_apparence(&config.police, &theme);
         *self.theme.borrow_mut() = theme;
+        drop(config);
+        self.rafraichir_couleurs_modes();
+    }
+
+    /// Couleurs des modes pour le thème courant, sur la barre d'onglets d'une fenêtre.
+    fn rafraichir_couleurs_modes(&self) {
+        let carnet = self.fenetres.borrow().first().map(|f| f.carnet());
+        let theme = self.theme.borrow();
+        let barre = mode::couleur_barre(carnet.as_ref().map(|c| c.upcast_ref()), &theme);
+        mode::appliquer_couleurs(&theme, barre);
     }
 
     fn onglet(&self, id: SessionId) -> Option<Rc<Onglet>> {
@@ -1017,6 +1186,7 @@ impl Pupitre {
                             *o.choix.borrow_mut() = Choix::Defaut;
                             // Le shell local n'est plus le serveur dont l'onglet portait le nom.
                             *o.provisoire.borrow_mut() = None;
+                            o.definir_mode_fond(false, None);
                             o.rafraichir_titre();
                             // La grille a pu changer depuis la demande.
                             o.terminal.forcer_redessin();
@@ -1119,11 +1289,16 @@ impl Pupitre {
             ServerMsg::Notification { id, titre, corps } => {
                 self.notification_programme(id, titre, corps);
             }
-            // Le mode de la session (version 5) n'est pas encore montré par la fenêtre.
-            ServerMsg::Welcome { .. }
-            | ServerMsg::Sessions(_)
-            | ServerMsg::Reponse { .. }
-            | ServerMsg::Mode { .. } => {}
+            ServerMsg::Mode {
+                id,
+                root_local,
+                ssh,
+            } => {
+                if let Some(o) = self.onglet(id) {
+                    o.definir_mode_fond(root_local, ssh);
+                }
+            }
+            ServerMsg::Welcome { .. } | ServerMsg::Sessions(_) | ServerMsg::Reponse { .. } => {}
         }
     }
 
@@ -1483,6 +1658,7 @@ impl FenetrePupitre {
         });
         pupitre.fenetres.borrow_mut().push(f.clone());
         pupitre.garde.borrow_mut().take();
+        pupitre.rafraichir_couleurs_modes();
         f
     }
 
@@ -2148,7 +2324,7 @@ impl FenetrePupitre {
             let sur_les_onglets = c.has_focus();
             if let Some(o) = f.pupitre.upgrade().and_then(|p| p.onglet_de_widget(page)) {
                 o.signaler(false);
-                f.fenetre.set_title(Some(&titre_fenetre(&o.titre())));
+                f.fenetre.set_title(Some(&o.titre_de_fenetre()));
                 if !sur_les_onglets {
                     o.terminal.widget().grab_focus();
                 }
@@ -2239,8 +2415,8 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
     let etiquette = gtk::Label::builder()
         .label(tr("onglet-titre-defaut"))
         .ellipsize(gtk::pango::EllipsizeMode::End)
-        .width_chars(8)
-        .max_width_chars(24)
+        .width_chars(LARGEUR_ETIQUETTE)
+        .max_width_chars(LARGEUR_ETIQUETTE_MAX)
         .build();
     let entree = gtk::Entry::builder()
         .width_chars(16)
@@ -2271,6 +2447,11 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         annonces: RefCell::new(VecDeque::new()),
         choix: RefCell::new(Choix::Defaut),
         reouverture_en_cours: Cell::new(false),
+        root_local: Cell::new(false),
+        ssh: RefCell::new(None),
+        root_distant: Cell::new(false),
+        reglages_modes: RefCell::new(p.config.borrow().modes.clone()),
+        mode: RefCell::new(ModeOnglet::default()),
     });
 
     // Fin d'une commande vue en direct : annonce, indicateur, bulle (voir `fin_commande`).
@@ -2304,15 +2485,26 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         }
     });
 
-    // Titre : à chaque propriété de terminal changée (titre OSC 0/2, dossier OSC 7).
+    // Titre : à chaque propriété de terminal changée (titre OSC 0/2, dossier OSC 7). Un
+    // titre « root@… » d'une session SSH signale un root distant.
     let faible = Rc::downgrade(&o);
     o.terminal
         .terminal()
         .connect_termprop_changed(None, move |_, _| {
             if let Some(o) = faible.upgrade() {
+                o.recalculer_root_distant();
+                o.recalculer_mode();
                 o.rafraichir_titre();
             }
         });
+    // Sortie calmée dans une session SSH : la ligne du curseur est-elle une invite root ?
+    let faible = Rc::downgrade(&o);
+    o.terminal.connecter_calme(move || {
+        if let Some(o) = faible.upgrade() {
+            o.recalculer_root_distant();
+            o.recalculer_mode();
+        }
+    });
 
     // Renommage : Entrée valide, Échap annule.
     let faible = Rc::downgrade(&o);

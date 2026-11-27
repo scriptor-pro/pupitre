@@ -28,6 +28,8 @@ const ZOOM_PAS: u16 = 10;
 const DUREE_FLASH: Duration = Duration::from_millis(150);
 const ECART_FLASHS: Duration = Duration::from_millis(350);
 const CLASSE_FLASH: &str = "pupitre-flash";
+/// Calme : aucune nouvelle sortie depuis ce délai (relecture de la ligne du curseur).
+pub const CALME: Duration = Duration::from_millis(150);
 
 /// Adresses reconnues dans le texte (ouvertes au Ctrl+clic). Ponctuation finale exclue.
 const REGEX_URL: &str = r#"\b(?:https?|file)://[^\s<>"'`]*[^\s<>"'`.,;:!?)\]}]"#;
@@ -38,6 +40,53 @@ pub const PCRE2_CASELESS: u32 = 0x0000_0008;
 
 /// Rappel de la cloche (posé par la fenêtre).
 type RappelCloche = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+
+/// Suivi du calme de la sortie : un seul minuteur, armé à la sortie, jamais permanent.
+#[derive(Default)]
+struct Calme {
+    /// Suivi demandé (onglet connecté en SSH) : sinon, aucun minuteur.
+    actif: Cell<bool>,
+    arme: Cell<bool>,
+    derniere_sortie: Cell<Option<Instant>>,
+    rappel: RefCell<Option<Rc<dyn Fn()>>>,
+}
+
+impl Calme {
+    fn sortie(self: &Rc<Self>) {
+        if !self.actif.get() {
+            return;
+        }
+        self.derniere_sortie.set(Some(Instant::now()));
+        if !self.arme.replace(true) {
+            self.armer(CALME);
+        }
+    }
+
+    fn armer(self: &Rc<Self>, delai: Duration) {
+        let faible = Rc::downgrade(self);
+        glib::timeout_add_local_once(delai, move || {
+            if let Some(c) = faible.upgrade() {
+                c.echeance();
+            }
+        });
+    }
+
+    fn echeance(self: &Rc<Self>) {
+        let ecoule = self.derniere_sortie.get().map_or(CALME, |d| d.elapsed());
+        if ecoule < CALME && self.actif.get() {
+            self.armer(CALME - ecoule);
+            return;
+        }
+        self.arme.set(false);
+        if !self.actif.get() {
+            return;
+        }
+        let rappel = self.rappel.borrow().clone();
+        if let Some(r) = rappel {
+            r();
+        }
+    }
+}
 
 /// Ouvre une adresse (remplaçable dans les tests).
 pub type Lanceur = Rc<dyn Fn(&str)>;
@@ -255,6 +304,7 @@ pub struct TerminalOnglet {
     /// Le shell de la session a affiché son invite au moins une fois (marque A reçue) : une
     /// fin avec un code est alors voulue (`exit`, Ctrl+D), même après une commande en échec.
     invite_vue: Cell<bool>,
+    calme: Rc<Calme>,
     reglages: Option<(gtk::Settings, glib::SignalHandlerId)>,
 }
 
@@ -462,6 +512,7 @@ impl TerminalOnglet {
             sur_cloche,
             copie_selection,
             invite_vue: Cell::new(false),
+            calme: Rc::new(Calme::default()),
             reglages,
         };
         onglet.appliquer(config, theme);
@@ -611,6 +662,33 @@ impl TerminalOnglet {
     /// Affiche des octets reçus de la session (y compris invalides : VTE les remplace).
     pub fn on_output(&self, data: &[u8]) {
         self.flux.octets(data);
+        self.calme.sortie();
+    }
+
+    /// `f` est appelé quand la sortie se calme (`CALME` sans nouvelle sortie), si le suivi
+    /// est actif (voir `suivre_calme`).
+    pub fn connecter_calme(&self, f: impl Fn() + 'static) {
+        *self.calme.rappel.borrow_mut() = Some(Rc::new(f));
+    }
+
+    /// Active ou coupe le suivi du calme (coupé : aucun minuteur n'est armé).
+    pub fn suivre_calme(&self, oui: bool) {
+        self.calme.actif.set(oui);
+    }
+
+    /// Écran alterné affiché (programme plein écran : vim, less…).
+    pub fn ecran_alterne(&self) -> bool {
+        self.flux.ecran_alterne()
+    }
+
+    /// Texte de la ligne du curseur (sans le saut de ligne).
+    pub fn ligne_du_curseur(&self) -> String {
+        let t = self.terminal();
+        let (_, ligne) = t.cursor_position();
+        let (texte, _) = t.text_range_format(vte4::Format::Text, ligne, 0, ligne + 1, 0);
+        texte
+            .map(|s| s.lines().next().unwrap_or_default().to_string())
+            .unwrap_or_default()
     }
 
     /// Marque de commande (OSC 133) reçue du shell, à sa place dans le flux ; `rejouee` :
