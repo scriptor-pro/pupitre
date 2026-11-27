@@ -11,6 +11,7 @@ pub mod commandes;
 pub mod connexions;
 pub mod demande;
 pub mod fenetre;
+pub mod inscription;
 pub mod messages;
 pub mod notifications;
 pub mod pointeur;

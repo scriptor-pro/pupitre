@@ -127,6 +127,8 @@ fn main() -> glib::ExitCode {
                         );
                     }
                 }
+                // Avant la première fenêtre : son activation doit être vue.
+                pupitre::inscription::surveiller(app);
                 let p = Pupitre::demarrer(app, socket_path(), Config::default());
                 // Invalide : valeurs par défaut gardées, message avec la ligne fautive.
                 p.appliquer_config(config);

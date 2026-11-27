@@ -976,6 +976,8 @@ impl Pupitre {
                 if sessions.is_empty() {
                     f.ouvrir_session();
                 } else {
+                    // Lecteur d'écran : la fenêtre sera annoncée si l'inscription est tardive.
+                    crate::inscription::signaler_reprise();
                     for s in sessions {
                         if let Some(o) = f.ajouter_onglet(s.id) {
                             o.occupe.set(s.busy);
