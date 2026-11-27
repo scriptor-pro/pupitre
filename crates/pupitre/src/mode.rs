@@ -129,6 +129,15 @@ pub fn annonce(avant: &ModeOnglet, apres: &ModeOnglet) -> Option<String> {
             apres.cible.as_ref().map(annonce_ssh)
         }
         (a, Genre::Admin) if a != Genre::Admin => Some(t("mode-annonce-admin")),
+        // Admin -> Admin vers une autre cible : comme Ssh -> Ssh.
+        (Genre::Admin, Genre::Admin) if avant.cible != apres.cible => {
+            apres.cible.as_ref().map(|c| {
+                ta(
+                    "mode-annonce-admin-ssh",
+                    &[("cible", ArgI18n::from(cible_texte(c)))],
+                )
+            })
+        }
         _ => None,
     }
 }
@@ -150,7 +159,10 @@ pub fn infobulle(mode: &ModeOnglet, _titre: &str) -> Option<String> {
     };
     match mode.genre {
         Genre::Aucun => None,
-        Genre::Root => Some(t("mode-infobulle-root")),
+        Genre::Root => Some(match &mode.cible {
+            Some(_) => ta("mode-infobulle-root-distant", &[("cible", cible())]),
+            None => t("mode-infobulle-root"),
+        }),
         Genre::Ssh => Some(ta("mode-infobulle-ssh", &[("cible", cible())])),
         Genre::Admin => Some(ta("mode-infobulle-admin", &[("cible", cible())])),
     }
@@ -218,6 +230,10 @@ mod tests {
         assert!(ressemble_a_root(None, "[root@srv ~]#"));
         assert!(ressemble_a_root(Some("root@srv: ~"), ""));
         assert!(!ressemble_a_root(None, ""));
+        // Faux positif accepté : une ligne « # » seule.
+        assert!(ressemble_a_root(None, "#"));
+        assert!(!ressemble_a_root(None, "   "));
+        assert!(ressemble_a_root(None, "  root@x:~# "));
     }
 
     #[test]
@@ -285,6 +301,16 @@ mod tests {
             annonce(&ssh, &ssh2).as_deref(),
             Some("Connexion SSH à deploy@db")
         );
+        // Admin -> Admin vers une autre cible : annoncé comme Ssh -> Ssh.
+        let admin2 = ModeOnglet {
+            genre: Genre::Admin,
+            ..ssh2
+        };
+        assert_eq!(
+            annonce(&admin, &admin2).as_deref(),
+            Some("Connexion SSH à deploy@db, admin")
+        );
+        assert_eq!(annonce(&admin, &admin.clone()), None);
     }
 
     #[test]
@@ -318,6 +344,10 @@ mod tests {
         assert_eq!(
             infobulle(&mode(Genre::Admin, true, false), "x").as_deref(),
             Some("Connexion SSH à deploy@serveur-web, compte administrateur")
+        );
+        assert_eq!(
+            infobulle(&mode(Genre::Root, true, true), "x").as_deref(),
+            Some("Root sur deploy@serveur-web : les commandes s'exécutent avec tous les droits")
         );
         assert_eq!(prefixe_fenetre(Genre::Root), "ROOT · ");
         assert_eq!(prefixe_fenetre(Genre::Admin), "ADMIN · ");
