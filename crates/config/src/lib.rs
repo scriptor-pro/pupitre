@@ -4,6 +4,7 @@
 mod atomique;
 mod connexions;
 mod couleur;
+mod couleurs_modes;
 mod edition;
 mod fichier;
 mod theme;
@@ -15,6 +16,7 @@ pub use connexions::{
     valider_connexions, ChampConnexion, Connexion, ErreurValidation,
 };
 pub use couleur::{contrast_ratio, ErreurCouleur, Rgb};
+pub use couleurs_modes::{couleurs_modes, CouleurMode, CouleursModes};
 pub use edition::{enregistrer_reglage, enregistrer_reglage_dans, modifier_cle, ErreurEdition};
 pub use fichier::{
     charger, chemin_config, config_defaut, creer_defaut_si_absent, dossier_etat, langue_configuree,
