@@ -202,6 +202,26 @@ pub fn cible_depuis_ligne(argv: &[String], alias: &str, utilisateur_local: &str)
     }
 }
 
+/// Cible d'un `ssh` interactif. `ssh -G` (lancé par `ssh_g`, sous l'uid du fond) ne résout
+/// la cible comme ce `ssh` que s'il tourne sous ce même uid : sinon (`sudo -i` puis
+/// `ssh srv`, `sudo -u deploy ssh srv`), il lirait la configuration et le compte du mauvais
+/// utilisateur ; seule la ligne de commande est alors lue, avec le compte de l'uid du `ssh`.
+pub fn resoudre_cible(
+    argv: &[String],
+    alias: &str,
+    uid_ssh: Option<u32>,
+    uid_fond: u32,
+    nom_de: impl Fn(u32) -> String,
+    ssh_g: impl FnOnce() -> Option<String>,
+) -> CibleSsh {
+    if let Some(u) = uid_ssh.filter(|&u| u != uid_fond) {
+        return cible_depuis_ligne(argv, alias, &nom_de(u));
+    }
+    ssh_g()
+        .and_then(|sortie| cible_depuis_ssh_g(&sortie, alias))
+        .unwrap_or_else(|| cible_depuis_ligne(argv, alias, &nom_de(uid_fond)))
+}
+
 fn lire_entiers(chemin: &str) -> Vec<i32> {
     std::fs::read_to_string(chemin)
         .map(|s| {
@@ -556,6 +576,34 @@ mod tests {
             })
         );
         assert_eq!(cible_depuis_ssh_g("port 22\n", "x"), None);
+    }
+
+    #[test]
+    fn cible_sous_un_autre_uid() {
+        let nom = |u: u32| match u {
+            0 => "root".to_string(),
+            1000 => "moi".to_string(),
+            _ => "deploy".to_string(),
+        };
+        let g = || Some("user moi\nhostname 10.0.0.5\n".to_string());
+        // Même uid que le fond : `ssh -G` fait foi.
+        let c = resoudre_cible(&v(&["srv"]), "srv", Some(1000), 1000, nom, g);
+        assert_eq!(
+            (c.utilisateur.as_str(), c.hote.as_str()),
+            ("moi", "10.0.0.5")
+        );
+        // `sudo -i` puis `ssh srv` : `ssh -G` n'est pas lancé, le compte est root.
+        let jamais = || -> Option<String> { panic!("ssh -G lancé sous le mauvais compte") };
+        let c = resoudre_cible(&v(&["srv"]), "srv", Some(0), 1000, nom, jamais);
+        assert_eq!((c.utilisateur.as_str(), c.hote.as_str()), ("root", "srv"));
+        // `sudo -u deploy ssh srv` ; une option `-l` garde la priorité.
+        let c = resoudre_cible(&v(&["srv"]), "srv", Some(1001), 1000, nom, jamais);
+        assert_eq!(c.utilisateur, "deploy");
+        let c = resoudre_cible(&v(&["-l", "bob", "srv"]), "srv", Some(0), 1000, nom, jamais);
+        assert_eq!(c.utilisateur, "bob");
+        // `ssh -G` en échec : ligne de commande, avec le compte du fond.
+        let c = resoudre_cible(&v(&["srv"]), "srv", Some(1000), 1000, nom, || None);
+        assert_eq!((c.utilisateur.as_str(), c.hote.as_str()), ("moi", "srv"));
     }
 
     #[test]

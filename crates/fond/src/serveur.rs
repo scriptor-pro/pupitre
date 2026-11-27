@@ -1058,18 +1058,25 @@ fn noter_mode(
 /// Délai accordé à `ssh -G` avant de se rabattre sur la ligne de commande.
 const DELAI_SSH_G: Duration = Duration::from_secs(2);
 
-/// Nom de l'utilisateur local (sert à la cible de secours).
-fn utilisateur_local() -> String {
-    nix::unistd::User::from_uid(nix::unistd::getuid())
+/// Nom du compte `uid` (sert à la cible de secours) ; à défaut `$USER` pour le compte du
+/// fond, sinon le numéro.
+fn nom_utilisateur(uid: u32) -> String {
+    nix::unistd::User::from_uid(nix::unistd::Uid::from_raw(uid))
         .ok()
         .flatten()
         .map(|u| u.name)
-        .or_else(|| std::env::var("USER").ok())
-        .unwrap_or_default()
+        .or_else(|| {
+            (uid == nix::unistd::getuid().as_raw())
+                .then(|| std::env::var("USER").ok())
+                .flatten()
+        })
+        .unwrap_or_else(|| uid.to_string())
 }
 
-/// Résout la cible d'un `ssh` interactif hors du fil du serveur : `ssh -G` (2 s au plus),
-/// sinon la cible lue sur la ligne de commande. Le résultat revient par `Evt::CibleSsh`.
+/// Résout la cible d'un `ssh` interactif hors du fil du serveur : `ssh -G` (2 s au plus,
+/// dans le dossier courant du `ssh`), sinon la cible lue sur la ligne de commande ; un
+/// `ssh` lancé sous un autre compte n'est lu que sur sa ligne de commande (voir
+/// `mode::resoudre_cible`). Le résultat revient par `Evt::CibleSsh`.
 fn resoudre_cible_ssh(
     id: SessionId,
     pid: i32,
@@ -1078,9 +1085,16 @@ fn resoudre_cible_ssh(
     evt_tx: SyncSender<Evt>,
 ) {
     let travail = move || {
-        let cible = lancer_ssh_g(&argv)
-            .and_then(|sortie| mode::cible_depuis_ssh_g(&sortie, &alias))
-            .unwrap_or_else(|| mode::cible_depuis_ligne(&argv, &alias, &utilisateur_local()));
+        let uid_ssh = mode::Processus::uid_reel(&mode::ProcReel, pid);
+        let dossier = std::fs::read_link(format!("/proc/{pid}/cwd")).ok();
+        let cible = mode::resoudre_cible(
+            &argv,
+            &alias,
+            uid_ssh,
+            nix::unistd::getuid().as_raw(),
+            nom_utilisateur,
+            || lancer_ssh_g(&argv, dossier.as_deref()),
+        );
         let _ = evt_tx.send(Evt::CibleSsh(id, pid, cible));
     };
     // Si le fil ne peut pas démarrer, la session reste sans mode ssh (jamais bloquée).
@@ -1089,18 +1103,22 @@ fn resoudre_cible_ssh(
         .spawn(travail);
 }
 
-/// Sortie de `ssh -G <argv>`, `None` en cas d'échec ou de dépassement du délai.
-fn lancer_ssh_g(argv: &[String]) -> Option<String> {
+/// Sortie de `ssh -G <argv>` lancé dans `dossier` s'il est lisible (un `-F` relatif s'y
+/// résout comme pour l'utilisateur), `None` en cas d'échec ou de dépassement du délai.
+fn lancer_ssh_g(argv: &[String], dossier: Option<&Path>) -> Option<String> {
     use std::io::Read;
     use std::process::{Command, Stdio};
-    let mut enfant = Command::new("ssh")
+    let mut commande = Command::new("ssh");
+    commande
         .arg("-G")
         .args(argv)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
+        .stderr(Stdio::null());
+    if let Some(d) = dossier.filter(|d| d.is_dir()) {
+        commande.current_dir(d);
+    }
+    let mut enfant = commande.spawn().ok()?;
     let debut = Instant::now();
     let statut = loop {
         match enfant.try_wait() {
