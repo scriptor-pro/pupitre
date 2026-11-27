@@ -13,6 +13,28 @@ use std::cell::RefCell;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Site du projet (`repository` du `Cargo.toml`).
 pub const DEPOT: &str = env!("CARGO_PKG_REPOSITORY");
+/// Texte complet de la licence de Pupitre (GPL 3), embarqué dans l'exécutable.
+const LICENCE: &str = include_str!("../../../LICENSE");
+
+/// Espace au-dessus du lien vers le site, en pixels.
+const MARGE_LIEN: i32 = 12;
+
+/// Première étiquette de `w` (ou de ses descendants) dont le texte est `texte`.
+fn etiquette(w: &gtk::Widget, texte: &str) -> Option<gtk::Label> {
+    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+        if l.text() == texte {
+            return Some(l.clone());
+        }
+    }
+    let mut e = w.first_child();
+    while let Some(x) = e {
+        e = x.next_sibling();
+        if let Some(l) = etiquette(&x, texte) {
+            return Some(l);
+        }
+    }
+    None
+}
 
 thread_local! {
     static OUVERTE: RefCell<glib::WeakRef<gtk::AboutDialog>> =
@@ -33,11 +55,21 @@ pub fn ouvrir_apropos(parent: &gtk::Window) {
     d.set_program_name(Some(&t("fenetre-nom")));
     // Après le nom du programme, qui donnerait sinon son propre titre.
     d.set_title(Some(&t("apropos-titre")));
-    d.set_version(Some(VERSION));
+    // La licence est nommée sur la ligne de la version, et son texte complet (embarqué, lisible
+    // sans connexion) forme la page « Licence » : plus visible qu'un simple lien vers un site.
+    d.set_version(Some(&ta(
+        "apropos-version",
+        &[("version", ArgI18n::from(VERSION))],
+    )));
     d.set_comments(Some(&t("apropos-commentaire")));
     d.set_website(Some(DEPOT));
     d.set_website_label(DEPOT);
-    d.set_license_type(gtk::License::Gpl30);
+    // Le lien vers le site est détaché du texte qui le précède (GTK l'y colle).
+    if let Some(lien) = etiquette(d.upcast_ref(), DEPOT) {
+        lien.set_margin_top(MARGE_LIEN);
+    }
+    d.set_license(Some(LICENCE));
+    d.set_wrap_license(true);
     d.set_logo_icon_name(Some("fr.pupitre.Pupitre"));
     d.set_transient_for(Some(parent));
     d.set_destroy_with_parent(true);

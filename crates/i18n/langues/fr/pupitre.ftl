@@ -277,6 +277,7 @@ bouton-nouvel-onglet = Nouvel onglet
 bouton-nouvel-onglet-aide = Nouvel onglet ({ $raccourci })
 apropos-titre = À propos de Pupitre
 apropos-commentaire = Terminal à onglets accessible
+apropos-version = Version { $version } · Licence GNU GPL 3 ou ultérieure
 apropos-polices = Polices
 apropos-licence-polices = { $famille } : SIL Open Font License 1.1
 menu-modifier-config = Modifier la configuration…

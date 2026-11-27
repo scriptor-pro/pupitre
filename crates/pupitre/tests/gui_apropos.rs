@@ -98,6 +98,23 @@ fn textes(w: &gtk::Widget, sortie: &mut String) {
     }
 }
 
+/// Première étiquette dont le texte est `texte`.
+fn etiquette(w: &gtk::Widget, texte: &str) -> Option<gtk::Label> {
+    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+        if l.text() == texte {
+            return Some(l.clone());
+        }
+    }
+    let mut e = w.first_child();
+    while let Some(x) = e {
+        e = x.next_sibling();
+        if let Some(l) = etiquette(&x, texte) {
+            return Some(l);
+        }
+    }
+    None
+}
+
 /// Montre la page « Crédits » : GTK n'en construit le contenu qu'à ce moment.
 fn afficher_credits(w: &gtk::Widget) {
     if let Some(pile) = w.downcast_ref::<gtk::Stack>() {
@@ -119,20 +136,38 @@ fn apropos_contenu(p: &Rc<Pupitre>) -> Resultat {
     let d = w
         .downcast::<gtk::AboutDialog>()
         .map_err(|_| "pas un GtkAboutDialog")?;
-    verifier(d.version().as_deref() == Some("0.1.0"), || {
-        format!("version : {:?}", d.version())
-    })?;
+    // Version et licence sur la même ligne.
+    let version = d.version().map(|v| v.to_string()).unwrap_or_default();
+    verifier(
+        version.starts_with("Version ")
+            && version.contains("0.1.0")
+            && version.ends_with(" · Licence GNU GPL 3 ou ultérieure"),
+        || format!("version : {version:?}"),
+    )?;
     verifier(
         d.website().as_deref() == Some("https://github.com/scriptor-pro/pupitre"),
         || format!("site : {:?}", d.website()),
     )?;
-    verifier(d.license_type() == gtk::License::Gpl30, || {
-        "licence : pas GPL 3 ou ultérieure".into()
+    // Licence mise en valeur : nommée sur la page principale, texte complet embarqué (page
+    // « Licence », lisible sans connexion), et non un simple lien vers un site.
+    verifier(d.license_type() == gtk::License::Custom, || {
+        format!("type de licence : {:?}", d.license_type())
     })?;
+    let licence = d.license().map(|l| l.to_string()).unwrap_or_default();
+    verifier(
+        licence.contains("GNU GENERAL PUBLIC LICENSE") && licence.contains("Version 3"),
+        || "texte complet de la GPL 3 absent".into(),
+    )?;
+    verifier(d.wraps_license(), || "texte de licence non replié".into())?;
     verifier(
         d.comments().as_deref() == Some("Terminal à onglets accessible"),
         || format!("commentaire : {:?}", d.comments()),
     )?;
+    // Le lien vers le site est détaché du texte qui le précède.
+    let marge = etiquette(d.upcast_ref(), "https://github.com/scriptor-pro/pupitre")
+        .map(|l| l.margin_top())
+        .ok_or("lien vers le site absent")?;
+    verifier(marge >= 12, || format!("marge au-dessus du lien : {marge}"))?;
     verifier(d.transient_for().is_some(), || {
         "pas rattachée à la fenêtre".into()
     })?;
