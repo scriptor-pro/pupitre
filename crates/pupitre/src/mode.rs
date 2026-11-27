@@ -64,16 +64,18 @@ pub fn combiner(
 
 /// Lecture de l'invite d'une session SSH : `Some(true)` si le titre ou la ligne du curseur
 /// ressemble à une invite root, `Some(false)` si la ligne est clairement l'invite d'un autre
-/// compte (finit par `$`, `%` ou `>`, ou commence par `nom@` avec `nom` différent de root),
+/// compte (finit par `$` ou `%`, ou commence par `nom@` avec `nom` différent de root),
 /// `None` sinon (sortie d'une commande, ligne vide) : l'état précédent est alors gardé, pour
 /// que ROOT ne tombe pas pendant chaque commande. Le titre d'un autre compte ne retire jamais
-/// le root (`/root/.bashrc` de Debian ne pose pas de titre).
+/// le root (`/root/.bashrc` de Debian ne pose pas de titre). `>` n'est pas lu : c'est aussi
+/// l'invite de suite du shell (PS2) et celle de programmes (`mysql>`, `>>>`) lancés en root ;
+/// un root manqué est pire qu'une fausse alerte.
 pub fn evaluer_invite(titre: Option<&str>, ligne: &str) -> Option<bool> {
     if ressemble_a_root(titre, ligne.trim_start()) {
         return Some(true);
     }
     let l = ligne.trim();
-    if l.ends_with(['$', '%', '>']) {
+    if l.ends_with(['$', '%']) {
         return Some(false);
     }
     let debut = l.strip_prefix('[').unwrap_or(l);
@@ -346,7 +348,12 @@ mod tests {
         assert_eq!(evaluer_invite(None, "deploy@srv:~$ ls"), Some(false));
         assert_eq!(evaluer_invite(None, "[deploy@srv ~]$"), Some(false));
         assert_eq!(evaluer_invite(None, "srv% "), Some(false));
-        assert_eq!(evaluer_invite(None, "PS C:\\> "), Some(false));
+        // `>` n'est pas lu : invite de suite du shell (PS2) et invites de programmes
+        // (`mysql>`, `>>>`) lancés en root.
+        assert_eq!(evaluer_invite(None, "PS C:\\> "), None);
+        assert_eq!(evaluer_invite(None, "> "), None);
+        assert_eq!(evaluer_invite(None, "mysql> "), None);
+        assert_eq!(evaluer_invite(None, ">>> "), None);
         // Sortie d'une commande, ligne vide : on garde l'état.
         assert_eq!(evaluer_invite(None, ""), None);
         assert_eq!(evaluer_invite(None, "   "), None);

@@ -368,6 +368,12 @@ fn root_distant_par_invite(b: &Banc) -> Resultat {
     verifier(o.mode().genre == Genre::Root, || {
         format!("ROOT perdu pendant une commande : {:?}", o.mode())
     })?;
+    // Invite de suite du shell (PS2) en root : ROOT reste.
+    taper(&o, "printf '\\n> '");
+    patienter(Duration::from_millis(800));
+    verifier(o.mode().genre == Genre::Root, || {
+        format!("ROOT perdu sur l'invite « > » : {:?}", o.mode())
+    })?;
     // Programme plein écran lancé en root : ROOT reste.
     taper(&o, "printf '\\033[?1049h plein écran'");
     verifier(attendre(DELAI, || o.terminal().ecran_alterne()), || {
