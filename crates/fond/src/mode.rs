@@ -31,6 +31,10 @@ pub struct Detection {
     /// Pid du `ssh` interactif et son argv sans « ssh ».
     pub ssh: Option<(i32, Vec<String>)>,
     pub elevation_en_attente: bool,
+    /// Un élévateur (sudo, su...) a été vu dans le parcours, même si le shell root est déjà
+    /// lancé : il reste alors au premier plan, et un `ssh` ou un `exit` dedans ne change
+    /// pas de groupe.
+    pub elevateur_present: bool,
 }
 
 /// Nombre maximal de processus examinés par détection.
@@ -57,6 +61,7 @@ pub fn detecter(pgid: i32, p: &impl Processus) -> Detection {
         root_local: false,
         ssh: None,
         elevation_en_attente: false,
+        elevateur_present: false,
     };
     let mut elevateur = false;
     while let Some(pid) = file.pop_front() {
@@ -87,6 +92,7 @@ pub fn detecter(pgid: i32, p: &impl Processus) -> Detection {
         }
         file.extend(p.enfants(pid));
     }
+    d.elevateur_present = elevateur;
     d.elevation_en_attente = elevateur && !d.root_local;
     d
 }
@@ -218,6 +224,12 @@ impl Processus for ProcReel {
     }
 
     fn membres_du_groupe(&self, pgid: i32) -> Vec<i32> {
+        // Chemin peu coûteux : le chef du groupe (pid == pgid, cas d'un travail lancé par un
+        // shell) existe encore ; ses descendants sont parcourus par `detecter`.
+        if std::path::Path::new(&format!("/proc/{pgid}")).exists() {
+            return vec![pgid];
+        }
+        // Repli : le chef est parti, on cherche les membres dans toute la table.
         let Ok(proc) = std::fs::read_dir("/proc") else {
             return Vec::new();
         };
@@ -351,6 +363,20 @@ mod tests {
         let d = detecter(11, &f);
         assert!(!d.root_local);
         assert!(d.elevation_en_attente);
+    }
+
+    #[test]
+    fn elevateur_present_meme_une_fois_root() {
+        let mut f = Faux::default();
+        f.ajoute(11, 11, 10, 1000, "sudo", &["sudo", "-i"]);
+        f.ajoute(12, 11, 11, 0, "bash", &["bash"]);
+        let d = detecter(11, &f);
+        assert!(d.root_local && d.elevateur_present);
+        // Un shell root lancé directement : pas d'élévateur, pas de contrôle périodique.
+        let mut g = Faux::default();
+        g.ajoute(20, 20, 1, 0, "bash", &["bash"]);
+        let d = detecter(20, &g);
+        assert!(d.root_local && !d.elevateur_present);
     }
 
     #[test]

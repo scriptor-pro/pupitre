@@ -288,8 +288,9 @@ struct SessionEtat {
     mode: (bool, Option<CibleSsh>),
     /// Groupe au premier plan lors de la dernière détection.
     pgid_vu: Option<i32>,
-    /// Une élévation (sudo, su...) était en attente à la dernière détection : on regarde
-    /// de nouveau à chaque contrôle.
+    /// Un élévateur (sudo, su...) était présent à la dernière détection : on regarde de
+    /// nouveau à chaque contrôle (en attente du mot de passe, ou `ssh`/`exit` dans un
+    /// `sudo -i`, qui ne changent pas le groupe au premier plan).
     attente_elevation: bool,
     /// Détections de contrôle restantes après un changement de groupe : le programme peut
     /// ne pas avoir fini son `exec` quand le groupe change.
@@ -444,7 +445,7 @@ impl Etat {
                 if let Some(s) = self.sessions.get_mut(&sid) {
                     if s.cache_ssh.as_ref().is_some_and(|(p, _)| *p == pid) {
                         s.cache_ssh = Some((pid, Some(cible)));
-                        s.pgid_vu = None; // refaire la détection au prochain contrôle
+                        s.reverifications = 1; // refaire la détection au prochain contrôle
                     }
                 }
             }
@@ -916,25 +917,20 @@ impl Etat {
 
     /// Détecte le mode de chaque session (root local, `ssh` interactif) et diffuse les
     /// changements. Coût borné : la détection n'a lieu que si le groupe au premier plan a
-    /// changé, si une élévation était en attente ou si la session était en root local (pour
-    /// voir un `ssh` ou un `exit` dans un `sudo -i`).
+    /// changé, si un élévateur était présent à la dernière détection (mot de passe en attente,
+    /// `ssh` ou `exit` dans un `sudo -i`) ou pour une re-vérification après un changement.
     fn controler_mode(&mut self) {
         let mut changements = Vec::new();
         for (&id, s) in &mut self.sessions {
             let Some(pgid) = s.session.groupe_premier_plan() else {
                 continue;
             };
-            let change = s.pgid_vu != Some(pgid);
-            if change {
-                s.reverifications = 1;
-            } else if s.reverifications > 0 {
-                s.reverifications -= 1;
-            } else if !s.attente_elevation && !s.mode.0 {
+            if !doit_detecter(s.pgid_vu, pgid, &mut s.reverifications, s.attente_elevation) {
                 continue;
             }
             s.pgid_vu = Some(pgid);
             let d = mode::detecter(pgid, &mode::ProcReel);
-            s.attente_elevation = d.elevation_en_attente;
+            s.attente_elevation = d.elevateur_present;
             let ssh = match d.ssh {
                 None => {
                     s.cache_ssh = None;
@@ -1020,6 +1016,26 @@ impl Etat {
     }
 }
 
+/// Dit s'il faut refaire la détection du mode : groupe au premier plan changé (avec une
+/// re-vérification au contrôle suivant, le `exec` pouvant ne pas être fini), re-vérification
+/// due, ou élévateur présent. Un shell root lancé directement n'est donc pas sondé au repos.
+fn doit_detecter(
+    pgid_vu: Option<i32>,
+    pgid: i32,
+    reverifications: &mut u8,
+    elevateur_present: bool,
+) -> bool {
+    if pgid_vu != Some(pgid) {
+        *reverifications = 1;
+        true
+    } else if *reverifications > 0 {
+        *reverifications -= 1;
+        true
+    } else {
+        elevateur_present
+    }
+}
+
 /// Note le nouveau mode d'une session et prépare le message s'il a changé.
 fn noter_mode(
     s: &mut SessionEtat,
@@ -1102,6 +1118,8 @@ fn lancer_ssh_g(argv: &[String]) -> Option<String> {
     if !statut.success() {
         return None;
     }
+    // `ssh -G` écrit quelques ko : cela tient dans le tube, sans lecture pendant l'attente
+    // (un débit supérieur bloquerait l'enfant, qui serait alors tué au délai).
     let mut sortie = String::new();
     enfant.stdout.take()?.read_to_string(&mut sortie).ok()?;
     Some(sortie)
@@ -1160,5 +1178,24 @@ impl Drop for Etat {
         for s in self.sessions.values() {
             s.session.kill();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::doit_detecter;
+
+    #[test]
+    fn pas_de_detection_au_repos_sans_elevateur() {
+        let mut re = 0;
+        // Premier contrôle, puis une re-vérification, puis plus rien (shell root direct).
+        assert!(doit_detecter(None, 7, &mut re, false));
+        assert!(doit_detecter(Some(7), 7, &mut re, false));
+        for _ in 0..10 {
+            assert!(!doit_detecter(Some(7), 7, &mut re, false));
+        }
+        // Un élévateur présent garde le contrôle périodique ; un autre groupe le relance.
+        assert!(doit_detecter(Some(7), 7, &mut re, true));
+        assert!(doit_detecter(Some(7), 8, &mut re, false));
     }
 }
