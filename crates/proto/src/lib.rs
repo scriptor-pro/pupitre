@@ -455,6 +455,14 @@ pub fn segments_de_rejeu<'a>(
     segments
 }
 
+/// Cible d'une connexion `ssh` interactive : l'alias tapé, l'utilisateur et l'hôte résolus.
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct CibleSsh {
+    pub alias: String,
+    pub utilisateur: String,
+    pub hote: String,
+}
+
 /// Description d'une session, renvoyée par `List`.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 pub struct SessionInfo {

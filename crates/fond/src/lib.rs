@@ -3,6 +3,7 @@
 
 pub mod chargement;
 pub mod marques;
+pub mod mode;
 pub mod relecture;
 pub mod serveur;
 pub mod session;
