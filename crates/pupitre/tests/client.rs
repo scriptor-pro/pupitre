@@ -219,18 +219,18 @@ fn fond_introuvable_donne_une_erreur() {
 }
 
 #[test]
-fn client_v4_negocie_4() {
+fn client_v5_negocie_5() {
     let (_d, socket) = dossier();
     let (c, rx) = connect_or_spawn_at(&socket).unwrap();
-    assert_eq!(c.version(), 4);
+    assert_eq!(c.version(), 5);
     let v = attendre(&rx, |m| match m {
         ServerMsg::Welcome { version } => Some(*version),
         _ => None,
     });
-    assert_eq!(v, 4);
+    assert_eq!(v, 5);
 }
 
-/// Faux processus de fond de la version 3 : refuse `Hello { 4 }`, accepte `Hello { 3 }` ;
+/// Faux processus de fond de la version 3 : refuse `Hello { 5 }` et `Hello { 4 }`, accepte `Hello { 3 }` ;
 /// l'interface fonctionne sans copie OSC 52 ni notification de programme.
 #[test]
 fn fond_v3_negocie_v3() {
@@ -238,7 +238,7 @@ fn fond_v3_negocie_v3() {
     let (_d, socket, ecoute) = faux_socket();
     let serveur = std::thread::spawn(move || {
         let mut vus = Vec::new();
-        for _ in 0..2 {
+        for _ in 0..3 {
             let (mut f, _) = ecoute.accept().unwrap();
             let ClientMsg::Hello { version } = read_frame(&mut f).unwrap() else {
                 panic!("Hello attendu");
@@ -259,12 +259,12 @@ fn fond_v3_negocie_v3() {
         matches!(m, ServerMsg::Welcome { version: 3 }).then_some(())
     });
     drop(c);
-    assert_eq!(serveur.join().unwrap(), vec![4, 3]);
+    assert_eq!(serveur.join().unwrap(), vec![5, 4, 3]);
 }
 
-/// Faux processus de fond de la version 1 : refuse `Hello { 4 }`, `Hello { 3 }` et `Hello { 2 }`
+/// Faux processus de fond de la version 1 : refuse `Hello { 5 }` à `Hello { 2 }`
 /// avec le texte exact du vrai serveur puis ferme ; accepte `Hello { 1 }` à la connexion
-/// suivante (descente 4, 3, 2, 1).
+/// suivante (descente 5, 4, 3, 2, 1).
 #[test]
 fn repli_v1_face_a_un_fond_ancien() {
     use pupitre_proto::{read_frame, write_frame};
@@ -281,7 +281,7 @@ fn repli_v1_face_a_un_fond_ancien() {
     let ecoute = UnixListener::bind(&socket).unwrap();
     let serveur = std::thread::spawn(move || {
         let mut vus = Vec::new();
-        for _ in 0..4 {
+        for _ in 0..5 {
             let (mut f, _) = ecoute.accept().unwrap();
             let ClientMsg::Hello { version } = read_frame(&mut f).unwrap() else {
                 panic!("Hello attendu");
@@ -309,7 +309,7 @@ fn repli_v1_face_a_un_fond_ancien() {
         matches!(m, ServerMsg::Welcome { version: 1 }).then_some(())
     });
     drop(c);
-    assert_eq!(serveur.join().unwrap(), vec![4, 3, 2, 1]);
+    assert_eq!(serveur.join().unwrap(), vec![5, 4, 3, 2, 1]);
 }
 
 #[test]
@@ -384,14 +384,14 @@ fn faux_socket() -> (
     (d, socket, ecoute)
 }
 
-/// Faux fond de la version 2 : refuse `Hello { 4 }` et `Hello { 3 }`, accepte `Hello { 2 }` puis rend le
+/// Faux fond de la version 2 : refuse `Hello { 5 }` à `Hello { 3 }`, accepte `Hello { 2 }` puis rend le
 /// premier message d'ouverture reçu.
 #[test]
 fn ouvrir_v3_ou_open_selon_le_fond() {
     use pupitre_proto::{read_frame, write_frame};
     let (_d, socket, ecoute) = faux_socket();
     let serveur = std::thread::spawn(move || {
-        for refusee in [4, 3] {
+        for refusee in [5, 4, 3] {
             let (mut f, _) = ecoute.accept().unwrap();
             assert_eq!(
                 read_frame::<_, ClientMsg>(&mut f).unwrap(),
@@ -428,10 +428,10 @@ fn ouvrir_v3_ou_open_selon_le_fond() {
         }
     );
 
-    // Vrai fond (version 4) : `Ouvrir`, avec les variables.
+    // Vrai fond (version 5) : `Ouvrir`, avec les variables.
     let (_d, socket) = dossier();
     let (c, rx) = connect_or_spawn_at(&socket).unwrap();
-    assert_eq!(c.version(), 4);
+    assert_eq!(c.version(), 5);
     c.ouvrir(
         Some(vec![
             "/bin/sh".into(),
@@ -483,7 +483,7 @@ fn pas_de_retrogradation_sur_connexion_fermee() {
     });
     let r = pupitre::client::connect_or_spawn_with(&socket, None);
     assert!(r.is_err(), "l'erreur doit être montrée");
-    assert_eq!(serveur.join().unwrap(), vec![4]);
+    assert_eq!(serveur.join().unwrap(), vec![5]);
 
     // Une réponse de trame illisible ne fait pas rétrograder non plus.
     let (_d, socket, ecoute) = faux_socket();

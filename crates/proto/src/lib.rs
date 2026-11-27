@@ -17,8 +17,9 @@ pub use trame::{read_frame, write_frame, FrameError, MAX_FRAME};
 /// La version 2 ajoute les demandes de l'askpass SSH ; la version 3 l'ouverture d'un onglet
 /// avec des variables d'environnement, les marques de commandes et l'état « trousseau
 /// lent » ; la version 4 la copie dans le presse-papiers (OSC 52) et les notifications
-/// demandées par un programme (OSC 9, OSC 777). Chacune reste compatible avec les précédentes.
-pub const VERSION: u32 = 4;
+/// demandées par un programme (OSC 9, OSC 777) ; la version 5 le mode de la session (root
+/// local, connexion `ssh`). Chacune reste compatible avec les précédentes.
+pub const VERSION: u32 = 5;
 /// Plus ancienne version encore acceptée par le processus de fond.
 pub const VERSION_MIN: u32 = 1;
 
@@ -170,6 +171,13 @@ pub enum ServerMsg {
         id: SessionId,
         titre: Option<String>,
         corps: String,
+    },
+    /// Version 5 : mode de la session (root local, connexion `ssh` interactive), envoyé à
+    /// chaque changement et à la reprise. Variante ajoutée en fin d'énumération.
+    Mode {
+        id: SessionId,
+        root_local: bool,
+        ssh: Option<CibleSsh>,
     },
 }
 
@@ -367,6 +375,16 @@ impl std::fmt::Debug for ServerMsg {
                 .field("titre", titre)
                 .field("corps", corps)
                 .finish(),
+            ServerMsg::Mode {
+                id,
+                root_local,
+                ssh,
+            } => f
+                .debug_struct("Mode")
+                .field("id", id)
+                .field("root_local", root_local)
+                .field("ssh", ssh)
+                .finish(),
         }
     }
 }
@@ -392,7 +410,14 @@ impl ServerMsg {
             ServerMsg::ReplayMarque { .. } => "ReplayMarque",
             ServerMsg::PressePapiers { .. } => "PressePapiers",
             ServerMsg::Notification { .. } => "Notification",
+            ServerMsg::Mode { .. } => "Mode",
         }
+    }
+
+    /// Vrai pour les variantes introduites par la version 5, qu'un client en version 1 à 4
+    /// ne sait pas décoder.
+    pub fn est_v5(&self) -> bool {
+        matches!(self, ServerMsg::Mode { .. })
     }
 
     /// Vrai pour les variantes introduites par la version 4, qu'un client en version 1 à 3
@@ -692,6 +717,19 @@ mod tests {
         assert!(notif.est_v4() && !notif.est_v3());
         ar(copie);
         ar(notif);
+        let mode = ServerMsg::Mode {
+            id: 1,
+            root_local: true,
+            ssh: Some(CibleSsh {
+                alias: "a".into(),
+                utilisateur: "u".into(),
+                hote: "h".into(),
+            }),
+        };
+        assert_eq!(postcard::to_stdvec(&mode).unwrap()[0], 17);
+        assert!(mode.est_v5() && !mode.est_v4());
+        assert_eq!(mode.nom(), "Mode");
+        ar(mode);
         assert_eq!(postcard::to_stdvec(&EtatTrousseau::Lent).unwrap(), [3]);
         // Les valeurs v2 de l'état ne bougent pas.
         assert_eq!(postcard::to_stdvec(&EtatTrousseau::Absent).unwrap(), [2]);

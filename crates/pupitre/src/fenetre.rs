@@ -1119,7 +1119,11 @@ impl Pupitre {
             ServerMsg::Notification { id, titre, corps } => {
                 self.notification_programme(id, titre, corps);
             }
-            ServerMsg::Welcome { .. } | ServerMsg::Sessions(_) | ServerMsg::Reponse { .. } => {}
+            // Le mode de la session (version 5) n'est pas encore montré par la fenêtre.
+            ServerMsg::Welcome { .. }
+            | ServerMsg::Sessions(_)
+            | ServerMsg::Reponse { .. }
+            | ServerMsg::Mode { .. } => {}
         }
     }
 

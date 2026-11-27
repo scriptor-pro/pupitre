@@ -11,6 +11,7 @@
 
 use crate::chargement::{self, Rapport, Travail};
 use crate::marques::{LecteurMarques, LimiteMarques, Morceau};
+use crate::mode;
 use crate::relecture::{ReplayBuffer, REPLAY_CAPACITY};
 use crate::session::{variable_protegee, Session, SessionEvent};
 use crate::ssh::{EntreesSsh, EtatSsh};
@@ -18,8 +19,8 @@ use nix::errno::Errno;
 use nix::fcntl::{Flock, FlockArg};
 use pupitre_i18n::{t, ta, ArgI18n};
 use pupitre_proto::{
-    read_frame, write_frame, ClientMsg, DemandeId, ServerMsg, SessionId, SessionInfo, VERSION,
-    VERSION_MIN,
+    read_frame, write_frame, CibleSsh, ClientMsg, DemandeId, ServerMsg, SessionId, SessionInfo,
+    VERSION, VERSION_MIN,
 };
 use pupitre_ssh::trousseau::{Coffre, CoffreMemoire, CoffreSecretService};
 use std::collections::{BTreeMap, HashMap};
@@ -189,6 +190,8 @@ enum Evt {
     /// Fin d'un travail de chargement de clés ; le booléen dit si le travail portait sur
     /// toutes les clés.
     Chargement(Rapport, bool),
+    /// Cible `ssh` résolue (ou de secours) pour le `ssh` de pid donné dans une session.
+    CibleSsh(SessionId, i32, CibleSsh),
 }
 
 fn accepter(ecoute: &UnixListener, evt_tx: &SyncSender<Evt>, arret: &AtomicBool) {
@@ -281,6 +284,18 @@ struct SessionEtat {
     cols: u16,
     rows: u16,
     occupe: bool,
+    /// Dernier mode diffusé : root local, cible `ssh` interactive.
+    mode: (bool, Option<CibleSsh>),
+    /// Groupe au premier plan lors de la dernière détection.
+    pgid_vu: Option<i32>,
+    /// Une élévation (sudo, su...) était en attente à la dernière détection : on regarde
+    /// de nouveau à chaque contrôle.
+    attente_elevation: bool,
+    /// Détections de contrôle restantes après un changement de groupe : le programme peut
+    /// ne pas avoir fini son `exec` quand le groupe change.
+    reverifications: u8,
+    /// Cible du `ssh` interactif connu : pid et cible, `None` tant que `ssh -G` répond.
+    cache_ssh: Option<(i32, Option<CibleSsh>)>,
 }
 
 struct Etat {
@@ -425,6 +440,14 @@ impl Etat {
                 }
             }
             Evt::Chargement(rapport, toutes) => self.fin_chargement(rapport, toutes),
+            Evt::CibleSsh(sid, pid, cible) => {
+                if let Some(s) = self.sessions.get_mut(&sid) {
+                    if s.cache_ssh.as_ref().is_some_and(|(p, _)| *p == pid) {
+                        s.cache_ssh = Some((pid, Some(cible)));
+                        s.pgid_vu = None; // refaire la détection au prochain contrôle
+                    }
+                }
+            }
             Evt::Session(sid, SessionEvent::Exited(code)) => {
                 if let Some(s) = self.sessions.remove(&sid) {
                     // Termine aussi ce qui tiendrait encore le terminal.
@@ -553,7 +576,17 @@ impl Etat {
                     } else {
                         ServerMsg::Replay { id, data }
                     };
+                    let (root_local, ssh) = s.mode.clone();
                     self.envoyer(cid, m);
+                    // Le mode suit le rejeu (clients en version 5 seulement).
+                    self.envoyer(
+                        cid,
+                        ServerMsg::Mode {
+                            id,
+                            root_local,
+                            ssh,
+                        },
+                    );
                 }
                 None => self.inconnue(cid, id),
             },
@@ -853,6 +886,11 @@ impl Etat {
                 cols,
                 rows,
                 occupe: false,
+                mode: (false, None),
+                pgid_vu: None,
+                attente_elevation: false,
+                reverifications: 0,
+                cache_ssh: None,
             },
         );
         self.envoyer(cid, ServerMsg::Opened { id });
@@ -869,6 +907,58 @@ impl Etat {
                 s.occupe = occupe;
                 changements.push(ServerMsg::Busy { id, busy: occupe });
             }
+        }
+        for m in changements {
+            self.diffuser(&m);
+        }
+        self.controler_mode();
+    }
+
+    /// Détecte le mode de chaque session (root local, `ssh` interactif) et diffuse les
+    /// changements. Coût borné : la détection n'a lieu que si le groupe au premier plan a
+    /// changé, si une élévation était en attente ou si la session était en root local (pour
+    /// voir un `ssh` ou un `exit` dans un `sudo -i`).
+    fn controler_mode(&mut self) {
+        let mut changements = Vec::new();
+        for (&id, s) in &mut self.sessions {
+            let Some(pgid) = s.session.groupe_premier_plan() else {
+                continue;
+            };
+            let change = s.pgid_vu != Some(pgid);
+            if change {
+                s.reverifications = 1;
+            } else if s.reverifications > 0 {
+                s.reverifications -= 1;
+            } else if !s.attente_elevation && !s.mode.0 {
+                continue;
+            }
+            s.pgid_vu = Some(pgid);
+            let d = mode::detecter(pgid, &mode::ProcReel);
+            s.attente_elevation = d.elevation_en_attente;
+            let ssh = match d.ssh {
+                None => {
+                    s.cache_ssh = None;
+                    None
+                }
+                Some((pid, argv)) => {
+                    let Some(alias) = mode::alias_interactif(&argv) else {
+                        s.cache_ssh = None;
+                        noter_mode(s, d.root_local, None, id, &mut changements);
+                        continue;
+                    };
+                    match &s.cache_ssh {
+                        Some((p, Some(cible))) if *p == pid => Some(cible.clone()),
+                        // Résolution en cours : pas de mode intermédiaire.
+                        Some((p, None)) if *p == pid => continue,
+                        _ => {
+                            s.cache_ssh = Some((pid, None));
+                            resoudre_cible_ssh(id, pid, argv, alias, self.evt_tx.clone());
+                            continue;
+                        }
+                    }
+                }
+            };
+            noter_mode(s, d.root_local, ssh, id, &mut changements);
         }
         for m in changements {
             self.diffuser(&m);
@@ -930,6 +1020,93 @@ impl Etat {
     }
 }
 
+/// Note le nouveau mode d'une session et prépare le message s'il a changé.
+fn noter_mode(
+    s: &mut SessionEtat,
+    root_local: bool,
+    ssh: Option<CibleSsh>,
+    id: SessionId,
+    changements: &mut Vec<ServerMsg>,
+) {
+    let nouveau = (root_local, ssh);
+    if nouveau != s.mode {
+        s.mode = nouveau.clone();
+        changements.push(ServerMsg::Mode {
+            id,
+            root_local: nouveau.0,
+            ssh: nouveau.1,
+        });
+    }
+}
+
+/// Délai accordé à `ssh -G` avant de se rabattre sur la ligne de commande.
+const DELAI_SSH_G: Duration = Duration::from_secs(2);
+
+/// Nom de l'utilisateur local (sert à la cible de secours).
+fn utilisateur_local() -> String {
+    nix::unistd::User::from_uid(nix::unistd::getuid())
+        .ok()
+        .flatten()
+        .map(|u| u.name)
+        .or_else(|| std::env::var("USER").ok())
+        .unwrap_or_default()
+}
+
+/// Résout la cible d'un `ssh` interactif hors du fil du serveur : `ssh -G` (2 s au plus),
+/// sinon la cible lue sur la ligne de commande. Le résultat revient par `Evt::CibleSsh`.
+fn resoudre_cible_ssh(
+    id: SessionId,
+    pid: i32,
+    argv: Vec<String>,
+    alias: String,
+    evt_tx: SyncSender<Evt>,
+) {
+    let travail = move || {
+        let cible = lancer_ssh_g(&argv)
+            .and_then(|sortie| mode::cible_depuis_ssh_g(&sortie, &alias))
+            .unwrap_or_else(|| mode::cible_depuis_ligne(&argv, &alias, &utilisateur_local()));
+        let _ = evt_tx.send(Evt::CibleSsh(id, pid, cible));
+    };
+    // Si le fil ne peut pas démarrer, la session reste sans mode ssh (jamais bloquée).
+    let _ = std::thread::Builder::new()
+        .name("pupitre-ssh-g".into())
+        .spawn(travail);
+}
+
+/// Sortie de `ssh -G <argv>`, `None` en cas d'échec ou de dépassement du délai.
+fn lancer_ssh_g(argv: &[String]) -> Option<String> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let mut enfant = Command::new("ssh")
+        .arg("-G")
+        .args(argv)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let debut = Instant::now();
+    let statut = loop {
+        match enfant.try_wait() {
+            Ok(Some(st)) => break st,
+            Ok(None) if debut.elapsed() < DELAI_SSH_G => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            _ => {
+                let _ = enfant.kill();
+                let _ = enfant.wait();
+                return None;
+            }
+        }
+    };
+    if !statut.success() {
+        return None;
+    }
+    let mut sortie = String::new();
+    enfant.stdout.take()?.read_to_string(&mut sortie).ok()?;
+    Some(sortie)
+}
+
 /// Met en message les octets en attente (s'il y en a), avant un événement du flux.
 fn envoyer_octets(messages: &mut Vec<ServerMsg>, id: SessionId, octets: &mut Vec<u8>) {
     if !octets.is_empty() {
@@ -943,7 +1120,8 @@ fn envoyer_octets(messages: &mut Vec<ServerMsg>, id: SessionId, octets: &mut Vec
 /// Message tel qu'un client en `version` peut le recevoir, ou `None` s'il ne doit rien
 /// recevoir : un message de la version 2 n'est jamais envoyé à un client en version 1, ni
 /// une marque de commande (version 3) à un client en version 1 ou 2, ni une copie ou une
-/// notification de programme (version 4) à un client en version 1 à 3 ; l'état « trousseau
+/// notification de programme (version 4) à un client en version 1 à 3, ni le mode de la
+/// session (version 5) à un client en version 1 à 4 ; l'état « trousseau
 /// lent » (version 3) devient « absent » pour un client en version 2.
 pub fn adapter_pour(m: ServerMsg, version: u32) -> Option<ServerMsg> {
     // Un rejeu avec marques n'arrive jamais à un client en version 1 ou 2 : il devient un
@@ -952,7 +1130,11 @@ pub fn adapter_pour(m: ServerMsg, version: u32) -> Option<ServerMsg> {
         ServerMsg::ReplayMarque { id, data, .. } if version < 3 => ServerMsg::Replay { id, data },
         m => m,
     };
-    if (m.est_v2() && version < 2) || (m.est_v3() && version < 3) || (m.est_v4() && version < 4) {
+    if (m.est_v2() && version < 2)
+        || (m.est_v3() && version < 3)
+        || (m.est_v4() && version < 4)
+        || (m.est_v5() && version < 5)
+    {
         return None;
     }
     match m {

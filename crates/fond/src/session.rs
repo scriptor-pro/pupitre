@@ -258,6 +258,17 @@ impl Session {
         }
     }
 
+    /// Groupe de processus au premier plan du terminal (`None` si la session est finie ou
+    /// si le noyau ne le dit pas).
+    pub fn groupe_premier_plan(&self) -> Option<i32> {
+        if self.termine.load(Ordering::SeqCst) {
+            return None;
+        }
+        verrou(&self.maitre)
+            .process_group_leader()
+            .filter(|&g| g > 0)
+    }
+
     /// Termine le shell et les processus de son terminal : SIGHUP (comme à la fermeture d'un
     /// terminal), puis SIGKILL après 2 s pour ceux qui l'ignorent. Ne bloque pas.
     pub fn kill(&self) {

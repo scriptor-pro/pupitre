@@ -7,8 +7,8 @@ use pupitre_fond::serveur::{
 };
 use pupitre_fond::ssh::EntreesSsh;
 use pupitre_proto::{
-    read_frame, write_frame, ClientMsg, DemandeId, EtatTrousseau, Genre, ServerMsg, SessionId,
-    VERSION,
+    read_frame, write_frame, CibleSsh, ClientMsg, DemandeId, EtatTrousseau, Genre, ServerMsg,
+    SessionId, VERSION,
 };
 use pupitre_ssh::trousseau::{Coffre, CoffreMemoire, CoffreSecretService};
 use std::os::unix::fs::PermissionsExt;
@@ -521,7 +521,7 @@ fn client_v2_negocie_2() {
     assert_eq!(c.recevoir(), ServerMsg::Welcome { version: 2 });
     // Hors de la plage acceptée (trop récent, ou nul) : refus.
     let mut c = Client::brut(&s.socket);
-    c.envoyer(ClientMsg::Hello { version: 5 });
+    c.envoyer(ClientMsg::Hello { version: 6 });
     assert!(
         matches!(c.recevoir(), ServerMsg::Error(e) if e.contains("version du protocole incompatible"))
     );
@@ -1543,6 +1543,7 @@ fn relecture_rejoue_les_marques() {
             ((a.len() + b.len()) as u32, MarqueCommande::Saisie),
         ]
     );
+    c2.attendre(|m| matches!(m, ServerMsg::Mode { .. }).then_some(()));
     assert!(c2.silence(Duration::from_millis(300)));
     // Un client v2 reçoit les mêmes octets en un seul `Replay`, sans marque.
     let mut c3 = Client::brut(&s.socket);
@@ -1589,6 +1590,7 @@ fn rejeu_de_milliers_de_marques_en_un_message() {
     assert!(marques >= pupitre_fond::marques::MARQUES_PAR_SECONDE as usize);
     assert!(marques <= pupitre_fond::relecture::MARQUES_MAX);
     // Toujours connecté, et plus aucun message de rejeu.
+    c2.attendre(|m| matches!(m, ServerMsg::Mode { .. }).then_some(()));
     assert!(c2.silence(Duration::from_millis(300)));
     c2.envoyer(ClientMsg::List);
     c2.attendre(|m| matches!(m, ServerMsg::Sessions(_)).then_some(()));
@@ -1675,6 +1677,7 @@ fn ordre_octets_puis_presse_papiers() {
         assert!(!m.est_v4(), "rejoué : {m:?}");
         matches!(m, ServerMsg::ReplayMarque { .. }).then_some(())
     });
+    c2.attendre(|m| matches!(m, ServerMsg::Mode { .. }).then_some(()));
     assert!(c2.silence(Duration::from_millis(300)));
     // Un client v3 ne reçoit ni l'une ni l'autre, seulement les octets.
     let mut c3 = Client::brut(&s.socket);
@@ -1778,4 +1781,188 @@ fn flot_de_marques_en_un_morceau() {
 #[test]
 fn flot_de_marques_en_cent_morceaux() {
     flot_de_marques(100);
+}
+
+// --- Mode de la session (protocole v5) ---
+
+/// Prépare, une fois pour le processus de test, un dossier de faux programmes placé en tête
+/// du `PATH` du fond (qui tourne dans ce processus) : `faux-root` (un sous-shell qui reste
+/// un processus nommé `faux-root`) et `ssh` (répond à `-G`, sinon reste au premier plan).
+fn faux_programmes() {
+    static UNE_FOIS: std::sync::Once = std::sync::Once::new();
+    UNE_FOIS.call_once(|| {
+        let dossier = tempfile::tempdir().unwrap().keep();
+        let script = |nom: &str, corps: &str| {
+            let chemin = dossier.join(nom);
+            std::fs::write(&chemin, corps).unwrap();
+            std::fs::set_permissions(&chemin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        script("faux-root", "#!/bin/sh\nsh +m\nexit $?\n");
+        // Le faux `ssh` est un vrai exécutable : un script aurait `sh` pour argv[0], et le
+        // fond ne le reconnaîtrait pas comme un `ssh` (il lit la ligne de commande).
+        let source = dossier.join("faux_ssh.rs");
+        std::fs::write(
+            &source,
+            "use std::io::Read;\n\
+             fn main() {\n\
+                 if std::env::args().nth(1).as_deref() == Some(\"-G\") {\n\
+                     print!(\"user deploy\\nhostname 10.0.0.5\\n\");\n\
+                     return;\n\
+                 }\n\
+                 let mut tampon = [0u8; 256];\n\
+                 while matches!(std::io::stdin().read(&mut tampon), Ok(n) if n > 0) {}\n\
+             }\n",
+        )
+        .unwrap();
+        let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+        let ok = std::process::Command::new(rustc)
+            .arg(&source)
+            .arg("-o")
+            .arg(dossier.join("ssh"))
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok, "compilation du faux ssh");
+        let ancien = std::env::var("PATH").unwrap_or_default();
+        std::env::set_var("PATH", format!("{}:{ancien}", dossier.display()));
+        std::env::set_var("PUPITRE_FOND_ROOT_COMM", "faux-root");
+    });
+}
+
+impl Client {
+    /// Attend un `Mode` de la session `id` accepté par `f`, au plus `delai`.
+    fn attendre_mode(
+        &mut self,
+        id: SessionId,
+        delai: Duration,
+        f: impl Fn(bool, &Option<CibleSsh>) -> bool,
+    ) -> Option<(bool, Option<CibleSsh>)> {
+        let limite = Instant::now() + delai;
+        loop {
+            let reste = limite.checked_duration_since(Instant::now())?;
+            self.lecture
+                .set_read_timeout(Some(reste.max(Duration::from_millis(1))))
+                .unwrap();
+            let m = read_frame::<_, ServerMsg>(&mut self.lecture);
+            self.lecture
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            match m {
+                Ok(ServerMsg::Mode {
+                    id: i,
+                    root_local,
+                    ssh,
+                }) if i == id && f(root_local, &ssh) => return Some((root_local, ssh)),
+                Ok(_) => {}
+                Err(_) => return None,
+            }
+        }
+    }
+
+    fn saisir(&mut self, id: SessionId, texte: &str) {
+        self.envoyer(ClientMsg::Input {
+            id,
+            data: texte.as_bytes().to_vec(),
+        });
+    }
+}
+
+fn cible_deploy() -> CibleSsh {
+    CibleSsh {
+        alias: "serveur-web".into(),
+        utilisateur: "deploy".into(),
+        hote: "10.0.0.5".into(),
+    }
+}
+
+#[test]
+fn serveur_mode_root_aller_retour() {
+    faux_programmes();
+    let s = demarrer(Duration::from_secs(30));
+    let mut c = Client::connecter(&s.socket);
+    let id = c.ouvrir(&["/bin/sh"]);
+    c.saisir(id, "faux-root\n");
+    assert!(c
+        .attendre_mode(id, Duration::from_secs(1), |r, _| r)
+        .is_some());
+    c.saisir(id, "exit\n");
+    assert!(c
+        .attendre_mode(id, Duration::from_secs(1), |r, _| !r)
+        .is_some());
+}
+
+#[test]
+fn serveur_mode_ssh() {
+    faux_programmes();
+    let s = demarrer(Duration::from_secs(30));
+    let mut c = Client::connecter(&s.socket);
+    let id = c.ouvrir(&["/bin/sh"]);
+    c.saisir(id, "ssh serveur-web\n");
+    let cible = cible_deploy();
+    assert!(c
+        .attendre_mode(id, Duration::from_secs(3), |_, ssh| ssh.as_ref()
+            == Some(&cible))
+        .is_some());
+    c.saisir(id, "\x04");
+    assert!(c
+        .attendre_mode(id, Duration::from_secs(3), |_, ssh| ssh.is_none())
+        .is_some());
+}
+
+#[test]
+fn serveur_ssh_commande_distante_sans_mode() {
+    faux_programmes();
+    let s = demarrer(Duration::from_secs(30));
+    let mut c = Client::connecter(&s.socket);
+    let id = c.ouvrir(&["/bin/sh"]);
+    c.saisir(id, "ssh serveur-web ls\n");
+    assert!(c
+        .attendre_mode(id, Duration::from_secs(1), |_, ssh| ssh.is_some())
+        .is_none());
+}
+
+#[test]
+fn attache_renvoie_le_mode() {
+    faux_programmes();
+    let s = demarrer(Duration::from_secs(30));
+    let mut c = Client::connecter(&s.socket);
+    let id = c.ouvrir(&["/bin/sh"]);
+    c.saisir(id, "ssh serveur-web\n");
+    let cible = cible_deploy();
+    assert!(c
+        .attendre_mode(id, Duration::from_secs(3), |_, ssh| ssh.is_some())
+        .is_some());
+    // Client v5 : le mode arrive après le rejeu.
+    let mut c5 = Client::connecter(&s.socket);
+    c5.envoyer(ClientMsg::Attach { id });
+    c5.attendre(|m| matches!(m, ServerMsg::ReplayMarque { .. }).then_some(()));
+    assert!(c5
+        .attendre_mode(id, Duration::from_secs(1), |_, ssh| ssh.as_ref()
+            == Some(&cible))
+        .is_some());
+    // Client v4 : jamais de Mode.
+    let mut c4 = Client::brut(&s.socket);
+    c4.envoyer(ClientMsg::Hello { version: 4 });
+    assert_eq!(c4.recevoir(), ServerMsg::Welcome { version: 4 });
+    c4.envoyer(ClientMsg::Attach { id });
+    c4.attendre(|m| matches!(m, ServerMsg::ReplayMarque { .. }).then_some(()));
+    c4.saisir(id, "\x04");
+    assert!(c4
+        .attendre_mode(id, Duration::from_secs(1), |_, _| true)
+        .is_none());
+}
+
+/// Un client en version 4 ou moins ne reçoit jamais le mode.
+#[test]
+fn adapter_pour_retire_mode_avant_v5() {
+    use pupitre_fond::serveur::adapter_pour;
+    let m = ServerMsg::Mode {
+        id: 1,
+        root_local: true,
+        ssh: None,
+    };
+    for v in [1, 2, 3, 4] {
+        assert_eq!(adapter_pour(m.clone(), v), None);
+    }
+    assert_eq!(adapter_pour(m.clone(), 5), Some(m));
 }
