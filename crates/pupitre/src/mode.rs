@@ -62,6 +62,33 @@ pub fn combiner(
     }
 }
 
+/// Lecture de l'invite d'une session SSH : `Some(true)` si le titre ou la ligne du curseur
+/// ressemble à une invite root, `Some(false)` si la ligne est clairement l'invite d'un autre
+/// compte (finit par `$`, `%` ou `>`, ou commence par `nom@` avec `nom` différent de root),
+/// `None` sinon (sortie d'une commande, ligne vide) : l'état précédent est alors gardé, pour
+/// que ROOT ne tombe pas pendant chaque commande. Le titre d'un autre compte ne retire jamais
+/// le root (`/root/.bashrc` de Debian ne pose pas de titre).
+pub fn evaluer_invite(titre: Option<&str>, ligne: &str) -> Option<bool> {
+    if ressemble_a_root(titre, ligne.trim_start()) {
+        return Some(true);
+    }
+    let l = ligne.trim();
+    if l.ends_with(['$', '%', '>']) {
+        return Some(false);
+    }
+    let debut = l.strip_prefix('[').unwrap_or(l);
+    let utilisateur = debut.split_once('@').map(|(u, _)| u);
+    let est_nom = |u: &str| {
+        !u.is_empty()
+            && u.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+    };
+    match utilisateur {
+        Some(u) if est_nom(u) && u != "root" => Some(false),
+        _ => None,
+    }
+}
+
 /// Heuristique de root distant : titre ou ligne du curseur.
 pub fn ressemble_a_root(titre: Option<&str>, ligne_curseur: &str) -> bool {
     if titre.is_some_and(|t| t.starts_with("root@")) {
@@ -305,6 +332,35 @@ pub fn prefixe_fenetre(genre: Genre) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn invite_evaluee() {
+        // Invite root (titre ou ligne) : oui.
+        assert_eq!(evaluer_invite(None, "root@srv:~# "), Some(true));
+        assert_eq!(evaluer_invite(None, "[root@srv ~]#"), Some(true));
+        assert_eq!(evaluer_invite(None, "root@srv:~# ls -l"), Some(true));
+        assert_eq!(evaluer_invite(Some("root@srv: ~"), "total 8"), Some(true));
+        // Invite d'un autre compte : non.
+        assert_eq!(evaluer_invite(None, "deploy@srv:~$ "), Some(false));
+        assert_eq!(evaluer_invite(None, "deploy@srv:~$ ls"), Some(false));
+        assert_eq!(evaluer_invite(None, "[deploy@srv ~]$"), Some(false));
+        assert_eq!(evaluer_invite(None, "srv% "), Some(false));
+        assert_eq!(evaluer_invite(None, "PS C:\\> "), Some(false));
+        // Sortie d'une commande, ligne vide : on garde l'état.
+        assert_eq!(evaluer_invite(None, ""), None);
+        assert_eq!(evaluer_invite(None, "   "), None);
+        assert_eq!(evaluer_invite(None, "total 8"), None);
+        assert_eq!(
+            evaluer_invite(None, "drwxr-xr-x 2 root root 4096 etc"),
+            None
+        );
+        assert_eq!(evaluer_invite(None, "mail: a b@c"), None);
+        // Le titre d'un autre compte ne retire pas le root (Debian : /root/.bashrc ne
+        // pose pas de titre).
+        assert_eq!(evaluer_invite(Some("deploy@srv: ~"), "total 8"), None);
+    }
+
     #[test]
     fn titres_sans_symboles() {
         let t = titre_sans_symboles;
@@ -345,8 +401,6 @@ mod tests {
         // Jamais animé.
         assert!(!css.contains("animation") && !css.contains("transition"));
     }
-
-    use super::*;
 
     fn cible() -> CibleSsh {
         CibleSsh {

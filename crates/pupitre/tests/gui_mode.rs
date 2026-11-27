@@ -276,6 +276,21 @@ fn onglet_admin(b: &Banc) -> Resultat {
         verifier(classes_mode(&l) == ["mode-admin"], || {
             format!("classes {:?}", classes_mode(&l))
         })?;
+        // Étiquette de mode : jusqu'à 40 caractères, coupée au milieu au-delà (le mode et
+        // la fin de la cible restent visibles).
+        verifier(
+            l.ellipsize() == gtk::pango::EllipsizeMode::Middle && l.max_width_chars() == 40,
+            || {
+                format!(
+                    "coupure {:?}, largeur max {}",
+                    l.ellipsize(),
+                    l.max_width_chars()
+                )
+            },
+        )?;
+        verifier(l.width_chars() >= 30, || {
+            format!("largeur {} : étiquette tronquée", l.width_chars())
+        })?;
         let t = titre_fenetre(&b.f);
         verifier(t.starts_with("ADMIN · "), || {
             format!("titre de fenêtre « {t} »")
@@ -316,6 +331,19 @@ fn onglet_root_local(b: &Banc) -> Resultat {
     verifier(!l.text().contains("ROOT"), || {
         format!("étiquette « {} »", l.text())
     })?;
+    verifier(
+        l.ellipsize() == gtk::pango::EllipsizeMode::End
+            && l.max_width_chars() == 24
+            && l.width_chars() == 8,
+        || {
+            format!(
+                "onglet sans mode : coupure {:?}, largeurs {}..{}",
+                l.ellipsize(),
+                l.width_chars(),
+                l.max_width_chars()
+            )
+        },
+    )?;
     let t = titre_fenetre(&b.f);
     verifier(!t.starts_with("ROOT"), || {
         format!("titre de fenêtre « {t} »")
@@ -334,7 +362,23 @@ fn root_distant_par_invite(b: &Banc) -> Resultat {
     verifier(o.widget().has_css_class("cadre-root"), || {
         "pas de cadre ROOT (root distant)".into()
     })?;
-    taper(&o, "printf 'deploy@srv:~$ '");
+    // Une commande root affiche sa sortie : le curseur quitte l'invite, ROOT reste.
+    executer(&o, "printf 'total 8\\nfichier\\n'", "fichier");
+    patienter(Duration::from_millis(800));
+    verifier(o.mode().genre == Genre::Root, || {
+        format!("ROOT perdu pendant une commande : {:?}", o.mode())
+    })?;
+    // Programme plein écran lancé en root : ROOT reste.
+    taper(&o, "printf '\\033[?1049h plein écran'");
+    verifier(attendre(DELAI, || o.terminal().ecran_alterne()), || {
+        "écran alterné jamais affiché".into()
+    })?;
+    patienter(Duration::from_millis(800));
+    verifier(o.mode().genre == Genre::Root, || {
+        format!("ROOT perdu à l'écran alterné : {:?}", o.mode())
+    })?;
+    // Retour à l'invite d'un autre compte : ROOT tombe.
+    taper(&o, "printf '\\033[?1049l'; printf 'deploy@srv:~$ '");
     attendre_genre(&o, Genre::Ssh)?;
     verifier(!o.widget().has_css_class("cadre-root"), || {
         "cadre ROOT resté".into()

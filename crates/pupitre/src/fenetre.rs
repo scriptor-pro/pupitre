@@ -117,6 +117,8 @@ pub struct Onglet {
 /// Largeur de l'étiquette d'onglet, en caractères : minimale, puis maximale.
 const LARGEUR_ETIQUETTE: i32 = 8;
 const LARGEUR_ETIQUETTE_MAX: i32 = 24;
+/// Largeur maximale de l'étiquette d'un onglet de mode (SSH, ADMIN, ROOT).
+const LARGEUR_ETIQUETTE_MODE_MAX: i32 = 40;
 
 /// Annonces de commandes gardées par onglet (observées par les tests).
 const ANNONCES_GARDEES: usize = 32;
@@ -241,7 +243,9 @@ impl Onglet {
     }
 
     /// Root distant : dans une session SSH, titre du programme ou, à l'écran principal,
-    /// ligne du curseur qui ressemble à une invite root.
+    /// ligne du curseur (voir `mode::evaluer_invite`). Une ligne qui n'est pas une invite
+    /// (sortie d'une commande) et l'écran alterné gardent l'état : ROOT ne tombe qu'au
+    /// retour à l'invite d'un autre compte, ou à la fin de la connexion.
     fn recalculer_root_distant(&self) {
         if self.ssh.borrow().is_none() {
             self.root_distant.set(false);
@@ -253,8 +257,9 @@ impl Onglet {
         } else {
             self.terminal.ligne_du_curseur()
         };
-        self.root_distant
-            .set(mode::ressemble_a_root(titre.as_deref(), &ligne));
+        if let Some(root) = mode::evaluer_invite(titre.as_deref(), &ligne) {
+            self.root_distant.set(root);
+        }
     }
 
     /// Recombine le mode ; s'il change, l'étiquette, le cadre et le titre suivent.
@@ -392,17 +397,29 @@ impl Onglet {
                 .reset_property(gtk::AccessibleProperty::Label);
             self.etiquette.set_widget_name("");
         }
-        // Un onglet de mode s'élargit pour que le symbole et le mot restent lisibles (la
-        // barre défile s'il le faut).
-        let largeur = if textes.genre == mode::Genre::Aucun {
-            LARGEUR_ETIQUETTE
+        // Un onglet de mode s'élargit (jusqu'à 40 caractères) et se coupe au milieu : le
+        // mode et la fin de la cible (le serveur) restent lisibles ; la barre défile s'il le
+        // faut. Le texte entier reste dans l'infobulle et le nom accessible.
+        let (largeur, maximum, coupure) = if textes.genre == mode::Genre::Aucun {
+            (
+                LARGEUR_ETIQUETTE,
+                LARGEUR_ETIQUETTE_MAX,
+                gtk::pango::EllipsizeMode::End,
+            )
         } else {
             let n = self.etiquette.text().chars().count();
-            i32::try_from(n)
-                .unwrap_or(LARGEUR_ETIQUETTE_MAX)
-                .clamp(LARGEUR_ETIQUETTE, LARGEUR_ETIQUETTE_MAX)
+            let largeur = i32::try_from(n)
+                .unwrap_or(LARGEUR_ETIQUETTE_MODE_MAX)
+                .clamp(LARGEUR_ETIQUETTE, LARGEUR_ETIQUETTE_MODE_MAX);
+            (
+                largeur,
+                LARGEUR_ETIQUETTE_MODE_MAX,
+                gtk::pango::EllipsizeMode::Middle,
+            )
         };
         self.etiquette.set_width_chars(largeur);
+        self.etiquette.set_max_width_chars(maximum);
+        self.etiquette.set_ellipsize(coupure);
         // Couleur de l'étiquette et cadre du terminal (jamais seuls : symbole et mot).
         let classe = mode::classe_css(textes.genre);
         for c in mode::CLASSES {
