@@ -291,7 +291,7 @@ struct SessionEtat {
     /// Un élévateur (sudo, su...) était présent à la dernière détection : on regarde de
     /// nouveau à chaque contrôle (en attente du mot de passe, ou `ssh`/`exit` dans un
     /// `sudo -i`, qui ne changent pas le groupe au premier plan).
-    attente_elevation: bool,
+    elevateur_present: bool,
     /// Détections de contrôle restantes après un changement de groupe : le programme peut
     /// ne pas avoir fini son `exec` quand le groupe change.
     reverifications: u8,
@@ -889,7 +889,7 @@ impl Etat {
                 occupe: false,
                 mode: (false, None),
                 pgid_vu: None,
-                attente_elevation: false,
+                elevateur_present: false,
                 reverifications: 0,
                 cache_ssh: None,
             },
@@ -925,12 +925,12 @@ impl Etat {
             let Some(pgid) = s.session.groupe_premier_plan() else {
                 continue;
             };
-            if !doit_detecter(s.pgid_vu, pgid, &mut s.reverifications, s.attente_elevation) {
+            if !doit_detecter(s.pgid_vu, pgid, &mut s.reverifications, s.elevateur_present) {
                 continue;
             }
             s.pgid_vu = Some(pgid);
             let d = mode::detecter(pgid, &mode::ProcReel);
-            s.attente_elevation = d.elevateur_present;
+            s.elevateur_present = d.elevateur_present;
             let ssh = match d.ssh {
                 None => {
                     s.cache_ssh = None;

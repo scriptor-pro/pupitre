@@ -212,6 +212,39 @@ fn lire_entiers(chemin: &str) -> Vec<i32> {
         .unwrap_or_default()
 }
 
+/// Parent et groupe d'un processus (champs 4 et 5 de `stat`, après la parenthèse fermante de
+/// `comm`, qui peut contenir des espaces).
+fn ppid_et_pgid(pid: i32) -> Option<(i32, i32)> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let reste = s.get(s.rfind(')')? + 1..)?;
+    let mut champs = reste.split_whitespace().skip(1);
+    let ppid = champs.next()?.parse().ok()?;
+    let pgid = champs.next()?.parse().ok()?;
+    Some((ppid, pgid))
+}
+
+/// Membres du groupe `pgid` parmi les enfants de `ppid` (le parent du chef), le chef
+/// toujours compris. `None` quand le raccourci n'est pas sûr (parent absent ou init, trop
+/// de frères) : il faut alors balayer toute la table.
+fn membres_depuis(
+    pgid: i32,
+    ppid: i32,
+    enfants_de_ppid: &[i32],
+    pgid_de: impl Fn(i32) -> Option<i32>,
+) -> Option<Vec<i32>> {
+    if ppid <= 1 || enfants_de_ppid.len() > MAX_PROCESSUS {
+        return None;
+    }
+    let mut v = vec![pgid];
+    v.extend(
+        enfants_de_ppid
+            .iter()
+            .copied()
+            .filter(|&p| p != pgid && pgid_de(p) == Some(pgid)),
+    );
+    Some(v)
+}
+
 impl Processus for ProcReel {
     fn enfants(&self, pid: i32) -> Vec<i32> {
         let Ok(taches) = std::fs::read_dir(format!("/proc/{pid}/task")) else {
@@ -224,27 +257,22 @@ impl Processus for ProcReel {
     }
 
     fn membres_du_groupe(&self, pgid: i32) -> Vec<i32> {
-        // Chemin peu coûteux : le chef du groupe (pid == pgid, cas d'un travail lancé par un
-        // shell) existe encore ; ses descendants sont parcourus par `detecter`.
-        if std::path::Path::new(&format!("/proc/{pgid}")).exists() {
-            return vec![pgid];
+        // Chemin peu coûteux : les frères du chef (étages d'un tube) sont les enfants de son
+        // parent ; leurs descendants sont parcourus par `detecter`. Un chef zombie donne
+        // encore son parent.
+        if let Some((ppid, _)) = ppid_et_pgid(pgid) {
+            let freres = self.enfants(ppid);
+            if let Some(v) = membres_depuis(pgid, ppid, &freres, |p| ppid_et_pgid(p).map(|x| x.1)) {
+                return v;
+            }
         }
-        // Repli : le chef est parti, on cherche les membres dans toute la table.
+        // Repli : balayage de toute la table.
         let Ok(proc) = std::fs::read_dir("/proc") else {
             return Vec::new();
         };
         proc.flatten()
             .filter_map(|e| e.file_name().to_str()?.parse::<i32>().ok())
-            .filter(|&pid| {
-                // Champ 5 de `stat`, après la parenthèse fermante de `comm` (qui peut contenir des espaces).
-                std::fs::read_to_string(format!("/proc/{pid}/stat"))
-                    .ok()
-                    .and_then(|s| {
-                        let reste = s.get(s.rfind(')')? + 1..)?;
-                        reste.split_whitespace().nth(2)?.parse::<i32>().ok()
-                    })
-                    == Some(pgid)
-            })
+            .filter(|&pid| ppid_et_pgid(pid).map(|x| x.1) == Some(pgid))
             .collect()
     }
 
@@ -345,6 +373,55 @@ mod tests {
 
     fn v(a: &[&str]) -> Vec<String> {
         a.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn membres_depuis_garde_les_freres_du_tube() {
+        let pgid_de = |p: i32| match p {
+            20..=22 => Some(20),
+            _ => Some(5),
+        };
+        // 20 chef, 21 frère du même groupe, 22 idem, 30 d'un autre groupe.
+        let v = membres_depuis(20, 10, &[20, 21, 22, 30], pgid_de).unwrap();
+        assert_eq!(v, vec![20, 21, 22]);
+        // Chef déjà parti de la liste des enfants : il est quand même compris.
+        assert_eq!(
+            membres_depuis(20, 10, &[21], pgid_de).unwrap(),
+            vec![20, 21]
+        );
+        // Parent init ou absent, ou trop de frères : repli.
+        assert_eq!(membres_depuis(20, 1, &[21], pgid_de), None);
+        assert_eq!(membres_depuis(20, 0, &[21], pgid_de), None);
+        let beaucoup: Vec<i32> = (100..100 + MAX_PROCESSUS as i32 + 1).collect();
+        assert_eq!(membres_depuis(20, 10, &beaucoup, pgid_de), None);
+    }
+
+    #[test]
+    fn proc_reel_voit_les_etages_d_un_tube() {
+        use std::os::unix::process::CommandExt;
+        // Deux frères dans un même groupe, dont le chef est l'un d'eux (comme un tube lancé
+        // par un shell) : aucun n'est descendant de l'autre.
+        let mut a = std::process::Command::new("sleep")
+            .arg("5")
+            .process_group(0)
+            .spawn()
+            .unwrap();
+        let pgid = i32::try_from(a.id()).unwrap();
+        let mut b = std::process::Command::new("sleep")
+            .arg("5")
+            .process_group(pgid)
+            .spawn()
+            .unwrap();
+        let pid_b = i32::try_from(b.id()).unwrap();
+        let membres = ProcReel.membres_du_groupe(pgid);
+        let _ = a.kill();
+        let _ = b.kill();
+        let _ = a.wait();
+        let _ = b.wait();
+        assert!(
+            membres.contains(&pgid) && membres.contains(&pid_b),
+            "{membres:?}"
+        );
     }
 
     #[test]
