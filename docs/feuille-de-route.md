@@ -1,0 +1,140 @@
+# Pupitre — feuille de route
+
+*État au 2026-11-27. Rassemble ce qui est prévu pour toutes les versions, d'après la conception
+(`docs/conception/2026-10-25-pupitre-conception.md`), les plans des étapes (`docs/plans/`), les
+vérifications (`docs/verifications/`) et les demandes du porteur. En cas de désaccord, la
+conception et les plans font foi.*
+
+Légende : ✅ fait · 🔶 en cours · ⏳ prévu · ❓ décision du porteur attendue
+
+---
+
+## Version 1
+
+### Étape 1 — Terminal à onglets accessible et robuste ✅
+
+- Architecture à deux processus : `pupitre` (interface) et `pupitre-fond` (shells, PTY, tampon de
+  relecture) ; les shells survivent à un plantage de l'interface.
+- Onglets, plusieurs fenêtres, accessibilité Orca et clavier.
+- Thème sombre validé, police B612 Mono, configuration TOML avec rechargement à chaud et
+  vérificateur de contraste (`pupitre check`).
+- Taille d'ouverture au nombre d'or (50 % de la largeur de l'écran).
+
+### Étape 2 — SSH ✅
+
+- Agent SSH garanti dans Pupitre (réutilisé ou lancé), sans toucher à l'environnement du bureau.
+- Fenêtre de phrase de passe (`pupitre-askpass`), mémorisation dans le trousseau du système.
+- Connexions mémorisées (`~/.ssh/config` en lecture seule + `connexions.toml`), Ctrl+Maj+O.
+
+### Étape 3 — Shells et invite ✅
+
+- Détection des shells, trois niveaux de prise en charge, menu « nouveau terminal avec… ».
+- Intégration sans toucher aux fichiers de l'utilisateur ; invite Starship.
+- OSC 133 : fin de commande annoncée, navigation de commande en commande.
+- Aide intégrée (Ctrl+Maj+H), entrée de menu ouvrant les fichiers de configuration.
+- Système de traduction (Fluent) en place, texte français.
+- `exit` ferme l'onglet, le dernier ferme la fenêtre.
+- Paquet `.deb` (avancé depuis l'étape 4).
+
+### Étape 4 — Le reste de la version 1 🔶
+
+Branche `worktree-etape4-plan`, non fusionnée dans `main`.
+
+| Tâche | Contenu | État |
+|---|---|---|
+| 1 | Le fond reconnaît OSC 52 (écriture), OSC 9 et OSC 777 — protocole v4 | ✅ |
+| 2 | Notifications : ✓ / ✗ / ● sur les onglets, bulles du bureau, copie par un programme signalée | ✅ (bulle à vérifier chez le porteur) |
+| 3 | Indicateur de disposition du clavier, annoncé ; désormais dans la barre d'onglets, en drapeau | ✅ |
+| 4 | Thèmes à contraste élevé sombre (fond `#2a2a2a`) et clair (fond `#f5f5f5`), 7:1 | ✅ |
+| 5 | Polices IBM Plex Mono, Nordwand Mono, Ioskeley Mono ; `pupitre polices` | ✅ |
+| 6 | Raccourcis modifiables (`[raccourcis]`) | ✅ |
+| 7 | « À propos », `pupitre -v`, bouton « + » (nouvel onglet) | ✅ |
+| 8 | Fenêtre de réglages (écrit `pupitre.toml` en gardant ses commentaires) | ✅ |
+| 9 | Restes de l'étape 3 : M7 (recherche des shells hors du fil GTK), N4 (double Entrée) | ✅ |
+| 10 | Orca 26/26, isolement, VM Sway / GNOME / KDE | ✅ |
+| 11 | Vérification de fin d'étape | 🔶 |
+
+**Reste à faire pour clore l'étape 4**
+
+- ✅ Essai sur le poste du porteur : 7 vérifications sur 7 (2026-11-27).
+- ⏳ Examiner la bande vide sous le terminal et la dernière ligne de nano coupée (largeur en
+  colonnes ?).
+- ⏳ Relancer les VM (le contrôle de l'indicateur de disposition a changé).
+- ⏳ Relecture finale indépendante (≈ 30 remarques mineures différées), corrections, Orca 26/26.
+- ⏳ `docs/verifications/etape-4.md`, plan coché, `suivi-tokens.md`.
+- ⏳ Fusion dans `main` (en intégrant `ddd8422`), paquet reconstruit et réinstallé ; envoi au
+  dépôt distant seulement sur demande.
+
+**Décidé par le porteur le 2026-11-27, à faire dans l'étape 4** ⏳
+
+- Menu : ignorer le pointeur tant qu'il n'a pas bougé (la souris posée sur le menu à son
+  ouverture ne doit plus déplacer le focus).
+- Orca muet au lancement : attendre l'inscription auprès du système d'accessibilité, puis
+  annoncer la fenêtre.
+- Bouton « Ouvrir le fichier de configuration… » dans la fenêtre Réglages.
+- Bouton « + » placé juste à droite du dernier onglet (comme dans un navigateur).
+- ✅ **Indication de mode par onglet** (voir « Versions ultérieures », avancée dans l'étape 4) :
+  root local, SSH et admin, sur quatre canaux ; codée, mesurée (aucun coût processeur
+  mesurable) et vérifiée par les suites (`docs/verifications/etape-4.md`).
+  ⏳ **Vérification réelle chez le porteur attendue** (`sudo -i` avec mot de passe, `sudo vim`,
+  `ssh` vers ses serveurs, `sudo -i` sur un serveur).
+- Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence (fait).
+
+### Étape 5 — Traductions ⏳
+
+- Anglais, espagnol, italien, allemand, néerlandais.
+- Portée : interface, annonces d'Orca, aide, commandes, commentaires de la configuration, fichier
+  `.desktop`.
+- Langue du système par défaut ; réglage `langue` pour la forcer ; repli anglais puis français.
+- Relecture de chaque langue par une personne qui la parle, avec Orca dans cette langue, avant
+  publication.
+
+### Restes connus acceptés en version 1
+
+- M5 : un binaire de développement prend les fichiers d'intégration de `/usr/share/pupitre/shell`
+  si le paquet est installé.
+- N3 : deux onglets de même titre fermés à moins de 5 s : une seule annonce.
+- Un shell en `set -e` qui meurt sur une commande en échec après son invite ferme son onglet.
+- fish : au-delà de 8 étages de pipeline, ou après `not`, seul `$status` est rétabli.
+- Le contraste élevé du bureau n'est pas suivi automatiquement (GTK 4.18 ne l'expose pas).
+
+---
+
+## Versions ultérieures (prévues, non datées)
+
+- **Indication de mode par onglet** [demandé le 2026-11-11 ; avancée dans l'étape 4 le 2026-11-27] : root, SSH, conteneur, saisie
+  masquée, affichage figé. Détection par le processus de fond (programme au premier plan, OSC 7,
+  titre `root@`) ; information sur quatre canaux (onglet avec symbole et mot, cadre coloré — rayé
+  pour root —, titre de fenêtre, annonce Orca) ; couleurs tirées du thème.
+- **Téléchargement de polices à la demande** [principe décidé] : uniquement sur action de
+  l'utilisateur, adresse source affichée avant, installation dans `~/.local/share/fonts/` avec sa
+  licence, aucun catalogue consulté automatiquement. Forme et source à décider (fonts.bunny.net
+  envisagé, mais fichiers `.woff2` découpés sans licence ; alternatives : paquets `fonts-*`,
+  `google/fonts`, Nerd Fonts).
+- **Aide-mémoire de commandes** [décidé] : panneau d'exemples tirés des *tldr pages* stockées sur
+  la machine ; téléchargement et mises à jour sur action explicite ; aucun service en ligne
+  interrogé à chaque recherche.
+- **Menu contextuel** (clic droit) dans le terminal [idée du porteur, 2026-11-26].
+- **Ajustement automatique du contraste** des couleurs exactes (truecolor) envoyées par les
+  programmes.
+- **Assistant IA local** : piste future (un assistant en ligne est exclu).
+
+---
+
+## Non prévus
+
+- Panneaux divisés (*splits*) — tmux suffit.
+- Restauration des sessions après redémarrage de l'ordinateur ; historique écrit sur disque.
+- Mémorisation des mots de passe de serveurs (seules les phrases de passe des clés le sont).
+- Ligatures, images (sixel / kitty), emoji composés, protocole clavier kitty (Maj+Entrée
+  distinct), synchronisation de l'affichage : absents de VTE.
+- macOS, Windows, BSD.
+- Changement de nom (« a11tty ») : écarté le 2026-11-12.
+
+## Exclus par principe (anti-objectifs)
+
+- Toute connexion réseau initiée par Pupitre de lui-même : télémétrie, vérification de mise à
+  jour, téléchargement automatique, aperçu de lien, rapport de plantage.
+- Assistant IA en ligne.
+- Modification d'un fichier de l'utilisateur sans son action (`~/.bashrc`, `~/.ssh/config`…).
+- Une information transmise par un seul canal.
