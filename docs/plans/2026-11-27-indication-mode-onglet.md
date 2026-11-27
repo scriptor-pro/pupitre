@@ -59,10 +59,11 @@ Aucune ligne de code avant ce résultat (spec §4.1).
   - `pub fn cible_depuis_ssh_g(sortie: &str, alias: &str) -> Option<CibleSsh>` (lignes `user …`, `hostname …`)
   - `pub fn cible_depuis_ligne(argv: &[String], alias: &str, utilisateur_local: &str) -> CibleSsh`
   - `pub const ELEVATEURS: &[&str] = &["sudo", "su", "doas", "run0", "pkexec"];`
+  - `pub const AIDES_AUTHENTIFICATION: &[&str] = &["unix_chkpwd", "unix_update", "polkit-agent-helper-1"];` (processus ignorés : uid réel 0 pendant la vérification du mot de passe, mesure de la Task 1)
   - Uniquement en compilation de débogage : `ProcReel` traite comme uid réel 0 un processus dont `comm` égale la variable d'environnement `PUPITRE_FOND_ROOT_COMM` (sert aux tests d'interface et Orca ; `#[cfg(debug_assertions)]`).
 
 - [ ] **Step 1 : Écrire les tests** avec un faux `Processus` (table en mémoire) :
-  - `shell_seul_ni_root_ni_ssh` ; `sudo_en_attente_pas_root` (sudo uid réel 1000, aucun enfant) → `root_local == false`, `elevation_en_attente == true` ; `sudo_authentifie_root` (enfant bash uid 0) → `true` ; `pkexec_meme_pid_uid0` → `true` ;
+  - `shell_seul_ni_root_ni_ssh` ; `sudo_en_attente_pas_root` (sudo uid réel 1000, aucun enfant) → `root_local == false`, `elevation_en_attente == true` ; `sudo_authentifie_root` (enfant bash uid 0) → `true` ; `pkexec_meme_pid_uid0` → `true` ; `unix_chkpwd_ignore` (sudo uid 1000 → enfant `unix_chkpwd` uid réel 0) → `root_local == false`, `elevation_en_attente == true` ;
   - `ssh_descendant_de_sudo` (sudo → bash uid 0 → ssh) → `ssh.is_some()` et `root_local == true` (la priorité est appliquée dans la fenêtre, Task 5) ;
   - `connexion_interactive_*` : `["serveur"]` → `Some("serveur")` ; `["-p","2200","-l","u","--","h"]` → `Some("h")` ; `["serveur","ls"]` → `None` ; `["-N","h"]`, `["-f","h"]`, `["-W","x:1","h"]`, `["-G","h"]` → `None` ; `["git@github.com","git-receive-pack 'x'"]` → `None` ; `["-o","User=x","h"]` → `Some("h")` ;
   - `ssh_g_lu` : sortie contenant `user deploy\nhostname 10.0.0.5\n` → `CibleSsh { alias: "serveur-web", utilisateur: "deploy", hote: "10.0.0.5" }` ;

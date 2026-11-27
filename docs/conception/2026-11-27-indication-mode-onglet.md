@@ -70,6 +70,12 @@ dans chaque onglet, avant de taper.
     uid réel 0. **À vérifier par mesure** avant d'écrire le code (Debian 13 : `sudo` avec
     `use_pty` par défaut, `su`, `sudo -s`, `sudo vim`, `doas` et `run0` s'ils sont installés) ;
     si la mesure contredit la règle, la corriger dans ce document avant le code.
+  - **Mesuré le 2026-11-27** (`docs/verifications/mode-uid-reel.md`, VM Debian 13, sudo
+    1.9.16p2, `use_pty`) : la règle tient pour `sudo -i`, `su -`, `sudo -s`, `sudo vim`,
+    `sudo less`, à une exception près : l'**assistant PAM `unix_chkpwd`** (uid réel 0, enfant de
+    sudo/su, 100 à 300 ms, au lancement et à la vérification du mot de passe, même faux). Les
+    **assistants d'authentification sont donc ignorés** : `unix_chkpwd`, `unix_update`,
+    `polkit-agent-helper-1` (liste `AIDES_AUTHENTIFICATION`). *[choix du rédacteur]*
   - Les descendants comptent parce que `sudo` (avec `use_pty`) reste au premier plan du
     terminal de Pupitre et lance le shell root dans un pseudo-terminal à lui.
 - **Coût** : relecture de `/proc` seulement quand le groupe au premier plan change, **ou** tant
