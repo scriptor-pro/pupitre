@@ -73,6 +73,7 @@ fn main() {
     ex.lancer("couleurs_recalculees_au_changement_de_theme", || {
         couleurs_theme(&b)
     });
+    ex.lancer("annonces_du_mode", || annonces_du_mode(&b));
     ex.lancer("mode_suit_l_onglet_detache", || mode_suit_detache(&b));
     drop(b);
     drop(p);
@@ -512,4 +513,39 @@ fn mode_suit_detache(b: &Banc) -> Resultat {
     })?;
     taper(&o, "exit");
     attendre_genre(&o, Genre::Aucun)
+}
+
+fn annonces_du_mode(b: &Banc) -> Resultat {
+    pupitre::commandes::forcer_fenetre_active(true);
+    let r = (|| {
+        let o = b.nouvel_onglet()?;
+        let avant = o.annonces().len();
+        taper(&o, &b.programme("faux-root"));
+        attendre_genre(&o, Genre::Root)?;
+        taper(&o, "exit");
+        attendre_genre(&o, Genre::Aucun)?;
+        let a = o.annonces();
+        let nouvelles: Vec<&String> = a.iter().skip(avant).filter(|t| t.contains("oot")).collect();
+        verifier(
+            nouvelles.iter().map(|t| t.as_str()).collect::<Vec<_>>() == ["Root", "Fin de root"],
+            || format!("annonces {a:?}"),
+        )?;
+        // Un onglet en arrière-plan qui change de mode n'annonce rien.
+        let fond = b.nouvel_onglet()?;
+        let autre = b.nouvel_onglet()?;
+        verifier(
+            b.f.onglet_actif().is_some_and(|c| Rc::ptr_eq(&c, &autre)),
+            || "l'autre onglet devrait être actif".into(),
+        )?;
+        let n = fond.annonces().len();
+        taper(&fond, &b.programme("faux-root"));
+        attendre_genre(&fond, Genre::Root)?;
+        taper(&fond, "exit");
+        attendre_genre(&fond, Genre::Aucun)?;
+        verifier(fond.annonces().len() == n, || {
+            format!("annonces en arrière-plan : {:?}", fond.annonces())
+        })
+    })();
+    pupitre::commandes::forcer_fenetre_active(false);
+    r
 }

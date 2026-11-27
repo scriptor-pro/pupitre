@@ -276,7 +276,21 @@ impl Onglet {
         }
         let avant = self.mode.replace(nouveau.clone());
         self.rafraichir_titre();
+        self.annoncer_mode(&avant, &nouveau);
         Some((avant, nouveau))
+    }
+
+    /// Annonce le changement de mode au lecteur d'écran, seulement dans l'onglet affiché
+    /// d'une fenêtre active et jamais pendant une reprise (relecture de l'historique).
+    fn annoncer_mode(&self, avant: &ModeOnglet, apres: &ModeOnglet) {
+        if self.attend_relecture.get() || !self.visible_et_actif() {
+            return;
+        }
+        let Some(texte) = mode::annonce(avant, apres) else {
+            return;
+        };
+        self.journaliser_annonce(&texte);
+        crate::messages::annoncer(&self.widget(), &texte);
     }
 
     fn nom_pour(&self, titre: &str) -> String {
@@ -303,15 +317,17 @@ impl Onglet {
         self.terminal.nombre_commandes()
     }
 
+    fn journaliser_annonce(&self, texte: &str) {
+        let mut a = self.annonces.borrow_mut();
+        if a.len() >= ANNONCES_GARDEES {
+            a.pop_front();
+        }
+        a.push_back(texte.to_string());
+    }
+
     /// Annonce `texte` au lecteur d'écran, poliment, et le garde dans le journal.
     fn annoncer_commande(&self, texte: &str) {
-        {
-            let mut a = self.annonces.borrow_mut();
-            if a.len() >= ANNONCES_GARDEES {
-                a.pop_front();
-            }
-            a.push_back(texte.to_string());
-        }
+        self.journaliser_annonce(texte);
         // Sur l'objet accessible du terminal de l'onglet, poliment.
         self.terminal
             .terminal()

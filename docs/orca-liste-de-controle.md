@@ -21,7 +21,7 @@ En disposition « ordinateur de bureau » : pavé numérique 7, 8, 9.
 
 ## Vérifications
 
-Les lignes 1 à 21 sont rejouées automatiquement, Orca muet (rien n'est prononcé), par
+Les lignes 1 à 27 sont rejouées automatiquement, Orca muet (rien n'est prononcé), par
 `scripts/test-orca.sh` : le rapport est dans `target/orca/rapport.txt`. Le scénario force
 `invite = "shell"` pour les lignes 1 à 19 (invite connue, intégration du shell active) et
 passe à l'invite Starship par défaut pour la ligne 20.
@@ -54,6 +54,7 @@ passe à l'invite Starship par défaut pour la ligne 20.
 | 24 | Ctrl+Tab jusqu'au bouton « Menu », Entrée ; flèche bas jusqu'à « Réglages… », Entrée. Puis Tab. Puis Échap. | Orca dit « Réglages de Pupitre », puis le premier champ avec son étiquette (« Police ») ; Tab lit le champ suivant (« Taille de la police ») ; Échap ferme la fenêtre et rend le clavier au terminal. | [ ] | |
 | 25 | Ctrl+Tab jusqu'au bouton « Menu », Entrée ; flèche bas jusqu'à « À propos de Pupitre », Entrée. Échap. | Orca dit « À propos de Pupitre » ; la version (« 0.1.0 ») est lue en se déplaçant dans la fenêtre ; Échap ferme la fenêtre et rend le clavier au terminal (comme pour toute fenêtre ouverte par le menu). | [ ] | |
 | 26 | Ctrl+Tab depuis le terminal jusqu'au bouton « + » (après les onglets). | Orca dit « Nouvel onglet bouton » (puis l'aide « Nouvel onglet (Ctrl+Maj+T) »). | [ ] | |
+| 27 | Lancer un programme root (ou `sudo -i`), puis `exit` ; ouvrir une connexion SSH ; Ctrl+Tab jusqu'aux onglets. | Orca dit « Root » à l'entrée, « Fin de root » à la sortie, « Connexion SSH à utilisateur@serveur » ; le nom de l'onglet est lu avec son mode (« …, root »). | [ ] | |
 
 ## Résultat
 

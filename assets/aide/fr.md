@@ -142,6 +142,42 @@ aide = ""
   bureau demande de réduire les animations). Dans un onglet caché, le nom de l'onglet reçoit
   le marqueur ● et Orca le lit « titre, cloche ».
 
+### Mode de l'onglet
+
+Pupitre signale les onglets où une erreur coûte cher, par trois modes. Chaque mode a un
+symbole et un mot dans le nom de l'onglet ; la couleur n'est qu'un renfort, jamais le seul
+signe.
+
+| Mode | Étiquette de l'onglet | Couleur (en plus) | Quand |
+|---|---|---|---|
+| SSH | `⇄ utilisateur@serveur` | bleu | une connexion SSH est ouverte dans l'onglet |
+| ADMIN | `⚑ ADMIN · ⇄ utilisateur@serveur` | jaune | connexion SSH avec un compte de la liste `admins` |
+| ROOT | `⚠ ROOT · titre` | rouge | le shell de l'onglet, ou un programme lancé depuis lui, tourne en root (`sudo`, `su`, `doas`…), ou vous êtes root sur le serveur |
+
+- **Cadre rayé** : en ROOT, un cadre rayé entoure le terminal de l'onglet (deux couleurs
+  rayées, donc visible même sans distinguer les couleurs).
+- **Titre de la fenêtre** : il commence par « ROOT · » ou « ADMIN · » quand l'onglet actif est
+  dans ce mode. Le mode SSH n'ajoute rien au titre de la fenêtre.
+- **Orca** : en changeant d'onglet, Orca lit le nom avec le mode, par exemple « titre, root »
+  ou « serveur-web, connexion SSH ». Dans l'onglet actif, Orca annonce aussi le changement :
+  « Root » à l'entrée en root, « Fin de root » à la sortie, « Connexion SSH à
+  deploy@serveur-web », « Admin ». Un changement dans un onglet caché n'est pas annoncé (son
+  nom change seulement), ni pendant la reprise des onglets au démarrage.
+- **Réglages** : la section `[modes]` de `pupitre.toml`. `indiquer = false` supprime tout
+  l'affichage et les annonces. `admins` liste les comptes SSH qui peuvent devenir root,
+  par exemple `admins = ["deploy", "marie@serveur-web"]` : `deploy` vaut pour tout serveur,
+  `marie@serveur-web` pour ce seul serveur. Les changements s'appliquent sans redémarrer.
+
+Limites à connaître :
+
+- Le root **distant** est reconnu seulement quand le titre du programme commence par `root@`
+  ou quand l'invite se termine par `#`. Le mode ROOT est gardé jusqu'à une invite qui se
+  termine par `$` ou `%`, ou qui commence par `utilisateur@`.
+- `run0` (systemd) n'est pas détecté : le mode ROOT ne s'affiche pas.
+- Seul le premier rebond SSH est connu : avec `ssh a` puis `ssh b` depuis `a`, l'onglet
+  indique `a`.
+- `scp`, `git push` et `ssh hôte commande` ne changent pas le mode de l'onglet.
+
 ## 4. Se déplacer au clavier et avec Orca
 
 Tout Pupitre s'utilise au clavier.

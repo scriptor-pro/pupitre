@@ -71,6 +71,7 @@ class Session:
         for var in ("SSH_AUTH_SOCK", "SSH_AGENT_PID", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"):
             env.pop(var, None)
         self.preparer_ssh()
+        self.preparer_faux_programmes()
         env.update(
             SHELL="/bin/bash",
             GDK_BACKEND="x11",
@@ -80,12 +81,38 @@ class Session:
             PULSE_SERVER="unix:/nonexistent",
             PIPEWIRE_REMOTE="/nonexistent",
             PUPITRE_FOND=fond,
+            # Vérification 27 : les processus nommés « faux-root » comptent comme root (build
+            # de débogage du fond seulement).
+            PUPITRE_FOND_ROOT_COMM="faux-root",
             LANG="fr_FR.UTF-8",
             LANGUAGE="fr",
         )
         env.pop("WAYLAND_DISPLAY", None)
         self.env = env
         self.pupitre = pupitre
+
+    def preparer_faux_programmes(self):
+        """Vérification 27 : `faux-root` (script dont le nom compte comme root pour le fond) et
+        un faux `ssh` (vrai exécutable nommé « ssh », compilé ici avec rustc : le fond lit la
+        ligne de commande du processus) qui lance un `sh` sans invite. On les appelle par leur
+        chemin ; l'utilisateur est donné par `-l deploy`."""
+        dossier = os.path.join(self.perso, "faux")
+        os.makedirs(dossier, exist_ok=True)
+        root = os.path.join(dossier, "faux-root")
+        with open(root, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nsh +m\nexit $?\n")
+        os.chmod(root, 0o755)
+        source = os.path.join(dossier, "faux_ssh.rs")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write('fn main() {\n'
+                    '    let code = std::process::Command::new("sh").arg("+m").env("PS1", "")\n'
+                    '        .status().ok().and_then(|s| s.code()).unwrap_or(1);\n'
+                    '    std::process::exit(code);\n}\n')
+        r = subprocess.run(["rustc", source, "-o", os.path.join(dossier, "ssh")],
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            raise Echec(f"compilation du faux ssh impossible : {r.stderr[:300]}")
+        self.faux = dossier
 
     def preparer_ssh(self):
         """Clé de test chiffrée, ~/.ssh/config et connexions.toml pour les vérifications 15 et 16."""
@@ -899,6 +926,30 @@ def v26_bouton_plus(s):
     s.revenir_au_terminal()
 
 
+def v27_mode(s):
+    s.revenir_au_terminal()
+    s.calme(1.0, 5)
+    s.marquer()
+    s.commande(os.path.join(s.faux, "faux-root"))
+    exiger(s.attendre(r"^Root\.?$", 10), "« Root » n'est pas annoncé à l'entrée en root")
+    s.calme()
+    # Ctrl+Tab jusqu'aux onglets : l'onglet actif (en root) est lu avec son mode.
+    exiger(s.ctrl_tab_jusqu_a(r"root"), "le nom de l'onglet n'est pas lu avec « root »")
+    s.revenir_au_terminal()
+    s.marquer()
+    s.commande("exit")
+    exiger(s.attendre(r"Fin de root", 10), "« Fin de root » n'est pas annoncé")
+    s.calme()
+    s.marquer()
+    s.commande(os.path.join(s.faux, "ssh") + " -l deploy serveur-web")
+    exiger(s.attendre(r"Connexion SSH à deploy@serveur-web", 10),
+           "« Connexion SSH à deploy@serveur-web » n'est pas annoncé")
+    s.calme()
+    s.commande("exit")
+    s.calme(1.5, 10)
+    s.revenir_au_terminal()
+
+
 VERIFICATIONS = [
     (1, "Lancement : fenêtre et invite annoncées", v01_lancement),
     (2, "Sortie d'une commande lue ligne par ligne, accents compris", v02_sortie),
@@ -926,6 +977,7 @@ VERIFICATIONS = [
     (24, "Menu, Réglages… : fenêtre et premiers champs lus", v24_reglages),
     (25, "Menu, À propos de Pupitre : fenêtre et version lues", v25_a_propos),
     (26, "Bouton « + » lu « Nouvel onglet, bouton »", v26_bouton_plus),
+    (27, "Mode : Root annoncé, nom d'onglet lu", v27_mode),
 ]
 
 
