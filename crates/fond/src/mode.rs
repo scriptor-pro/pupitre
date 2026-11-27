@@ -170,17 +170,19 @@ pub fn cible_depuis_ligne(argv: &[String], alias: &str, utilisateur_local: &str)
             let valeur = if a == "-o" {
                 argv.get(i).map(String::as_str)
             } else {
-                Some(&a[2..])
+                a.strip_prefix("-o")
             };
             if let Some(u) = valeur.and_then(|v| v.strip_prefix("User=")) {
                 option_user = Some(u.to_string());
             }
         }
-        if a.len() == 2 && OPTIONS_A_VALEUR.contains(&a[1..]) {
+        if a.strip_prefix('-')
+            .is_some_and(|c| c.len() == 1 && OPTIONS_A_VALEUR.contains(c))
+        {
             i += 1;
         }
     }
-    let (user_alias, hote) = match alias.split_once('@') {
+    let (user_alias, hote) = match alias.rsplit_once('@') {
         Some((u, h)) => (Some(u.to_string()), h.to_string()),
         None => (None, alias.to_string()),
     };
@@ -417,6 +419,10 @@ mod tests {
         assert_eq!(a(&["-o", "User=x", "h"]), Some("h".into()));
         assert_eq!(a(&["-p2200", "h"]), Some("h".into()));
         assert_eq!(a(&["-tt", "h"]), Some("h".into()));
+        assert_eq!(a(&["-lbob", "h"]), Some("h".into()));
+        assert_eq!(a(&["é"]), Some("é".into()));
+        let _ = a(&["-é"]);
+        let _ = a(&["-é", "h"]);
     }
 
     #[test]
@@ -432,6 +438,7 @@ mod tests {
         assert_eq!(a(&["-Q", "cipher"]), None);
         assert_eq!(a(&["git@github.com", "git-receive-pack 'x'"]), None);
         assert_eq!(a(&[]), None);
+        assert_eq!(a(&["--"]), None);
     }
 
     #[test]
@@ -457,6 +464,8 @@ mod tests {
         );
         let c = cible_depuis_ligne(&v(&["-l", "bob", "h"]), "h", "moi");
         assert_eq!((c.utilisateur.as_str(), c.hote.as_str()), ("bob", "h"));
+        let c = cible_depuis_ligne(&v(&["é", "-é"]), "é", "moi");
+        assert_eq!(c.hote, "é");
         let c = cible_depuis_ligne(&v(&["h"]), "h", "moi");
         assert_eq!(c.utilisateur, "moi");
     }
