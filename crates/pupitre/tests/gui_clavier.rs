@@ -614,19 +614,19 @@ fn plein_ecran(f: &FenetrePupitre) -> Resultat {
 const FR_DVORAK: &str = "French (Dvorak)";
 const EN_US: &str = "English (US)";
 
-/// L'indicateur de disposition est dans la barre d'onglets, à droite, juste avant « + » et
-/// le menu (il n'occupe plus de ligne à lui) ; par défaut il montre le drapeau, et la
+/// L'indicateur de disposition est dans la barre d'onglets, à droite, juste avant le menu (il
+/// n'occupe plus de ligne à lui ; le « + » suit le dernier onglet) ; par défaut il montre le drapeau, et la
 /// variante quand la disposition n'est pas l'usuelle du pays ; son nom accessible est le nom
 /// complet. Sans clavier (Weston sans écran), il est caché sans erreur.
 fn bandeau_place(p: &Rc<Pupitre>, f: &FenetrePupitre, x11: bool) -> Resultat {
     let b = f.bandeau_clavier();
     let w = b.widget();
-    let plus: gtk::Widget = f.bouton_nouvel_onglet().upcast();
+    let menu: gtk::Widget = f.bouton_menu().upcast();
     verifier(
-        w.next_sibling().as_ref() == Some(&plus)
-            && w.parent().as_ref() == plus.parent().as_ref()
+        w.next_sibling().as_ref() == Some(&menu)
+            && w.parent().as_ref() == menu.parent().as_ref()
             && w.ancestor(gtk::Notebook::static_type()).as_ref() == Some(f.carnet().upcast_ref()),
-        || "indicateur pas dans la barre d'onglets, juste avant « + »".into(),
+        || "indicateur pas dans la barre d'onglets, juste avant le menu".into(),
     )?;
     for o in f.onglets() {
         verifier(!w.is_ancestor(&o.widget()), || {

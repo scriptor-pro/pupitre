@@ -115,7 +115,7 @@ aide = ""
 
 ## 3. Onglets et fenêtres
 
-- **Ouvrir** : Ctrl+Maj+T, le bouton « + » à droite de la barre d'onglets (infobulle « Nouvel
+- **Ouvrir** : Ctrl+Maj+T, le bouton « + » juste après le dernier onglet (infobulle « Nouvel
   onglet », avec le raccourci en vigueur) ou menu ▸ « Nouvel onglet ». Le nouvel onglet reprend le shell de
   l'onglet actif (fish depuis un onglet fish) ; depuis une connexion SSH, ou dans une nouvelle
   fenêtre, il ouvre le shell des réglages.
@@ -163,7 +163,7 @@ Tout Pupitre s'utilise au clavier.
 - **Orca** lit le texte du terminal, le nom des onglets, les menus, les dialogues et chaque
   message de Pupitre. Quand le focus arrive sur la barre d'onglets, Orca indique aussi les
   onglets qui signalent quelque chose (cloche, commande finie, notification).
-- **Disposition du clavier** : à droite de la barre d'onglets, avant « + », le drapeau du pays
+- **Disposition du clavier** : à droite de la barre d'onglets, avant le menu, le drapeau du pays
   indique la disposition en cours, suivi de la variante quand ce n'est pas la disposition usuelle
   du pays (par exemple le drapeau français et « Dvorak » ; le drapeau seul pour l'AZERTY). Un pays
   non reconnu affiche le nom complet. Chaque changement de disposition est annoncé :

@@ -48,7 +48,12 @@ fn main() {
         menu_pointeur_immobile(&pupitre)
     });
     ex.lancer("bouton_nouvel_onglet", || bouton(&pupitre));
+    ex.lancer("bouton_apres_le_dernier_onglet", || {
+        bouton_apres_dernier_onglet(&pupitre)
+    });
     ex.lancer("bouton_dans_le_cycle_ctrl_tab", || cycle(&pupitre));
+    // En dernier : laisse une quarantaine d'onglets ouverts.
+    ex.lancer("bouton_barre_pleine", || bouton_barre_pleine(&pupitre));
     drop(pupitre);
     fermer_sessions(&socket);
     drop(perso);
@@ -291,6 +296,103 @@ fn menu_pointeur_immobile(p: &Rc<Pupitre>) -> Resultat {
     neuf.popdown();
     neuf.unparent();
     verifier(ok, || "fonction partagée sans effet".into())
+}
+
+/// Rectangle de `w` dans les coordonnées de la fenêtre.
+fn rect(w: &impl IsA<gtk::Widget>, f: &FenetrePupitre) -> Result<gtk::graphene::Rect, String> {
+    w.compute_bounds(f.fenetre())
+        .ok_or_else(|| "position inconnue".into())
+}
+
+/// Onglet du dernier page du carnet (l'élément de la barre, pas son étiquette intérieure).
+fn dernier_onglet(f: &FenetrePupitre) -> Result<gtk::Widget, String> {
+    let c = f.carnet();
+    let page = c
+        .nth_page(Some(c.n_pages().saturating_sub(1)))
+        .ok_or("carnet vide")?;
+    c.tab_label(&page)
+        .and_then(|l| l.parent())
+        .ok_or_else(|| "onglet sans élément dans la barre".into())
+}
+
+/// Le bouton « + » suit le dernier onglet (comme dans un navigateur), à sa droite, sur la
+/// même ligne ; il avance quand un onglet s'ajoute et reste à gauche du menu.
+fn bouton_apres_dernier_onglet(p: &Rc<Pupitre>) -> Resultat {
+    let f = premiere_fenetre(p)?;
+    let plus = f.bouton_nouvel_onglet();
+    let verifier_place = |quand: &str| -> Resultat {
+        patienter(Duration::from_millis(300));
+        let (b, o, m) = (
+            rect(&plus, &f)?,
+            rect(&dernier_onglet(&f)?, &f)?,
+            rect(&f.bouton_menu(), &f)?,
+        );
+        let ecart = b.x() - (o.x() + o.width());
+        verifier((0.0..=12.0).contains(&ecart), || {
+            format!("{quand} : « + » à {ecart} px du dernier onglet (0 à 12 attendus)")
+        })?;
+        let centre = |r: &gtk::graphene::Rect| r.y() + r.height() / 2.0;
+        verifier((centre(&b) - centre(&o)).abs() <= 4.0, || {
+            format!("{quand} : « + » pas sur la ligne des onglets")
+        })?;
+        verifier(b.x() + b.width() <= m.x(), || {
+            format!("{quand} : « + » chevauche le menu")
+        })
+    };
+    verifier_place("au départ")?;
+    let avant = f.onglets().len();
+    let x_avant = rect(&plus, &f)?.x();
+    plus.emit_clicked();
+    let ok = attendre(Duration::from_secs(10), || f.onglets().len() == avant + 1);
+    verifier(ok, || "le clic n'a pas ouvert d'onglet".into())?;
+    verifier_place("après un onglet de plus")?;
+    verifier(rect(&plus, &f)?.x() > x_avant, || {
+        "« + » n'a pas avancé avec le nouvel onglet".into()
+    })
+}
+
+/// Barre pleine (onglets masqués, flèches de défilement) : le « + » prend sa place réservée,
+/// à droite de tout onglet visible et de la flèche, avant la disposition du clavier.
+fn bouton_barre_pleine(p: &Rc<Pupitre>) -> Resultat {
+    let f = premiere_fenetre(p)?;
+    let plus = f.bouton_nouvel_onglet();
+    let c = f.carnet();
+    let onglets = |c: &gtk::Notebook| -> Vec<gtk::Widget> {
+        (0..c.n_pages())
+            .filter_map(|i| c.nth_page(Some(i)))
+            .filter_map(|p| c.tab_label(&p).and_then(|l| l.parent()))
+            .collect()
+    };
+    for _ in 0..40 {
+        if onglets(&c).iter().any(|o| !o.is_child_visible()) {
+            break;
+        }
+        let avant = f.onglets().len();
+        plus.emit_clicked();
+        attendre(Duration::from_secs(10), || f.onglets().len() == avant + 1);
+    }
+    patienter(Duration::from_millis(500));
+    verifier(onglets(&c).iter().any(|o| !o.is_child_visible()), || {
+        "la barre ne déborde pas après 40 onglets".into()
+    })?;
+    let b = rect(&plus, &f)?;
+    let fin_onglets = onglets(&c)
+        .iter()
+        .filter(|o| o.is_child_visible())
+        .filter_map(|o| rect(o, &f).ok())
+        .map(|r| r.x() + r.width())
+        .fold(f32::MIN, f32::max);
+    // La flèche de défilement de droite (au moins 10 px) sépare le dernier onglet visible du « + ».
+    verifier(b.x() >= fin_onglets + 10.0, || {
+        format!(
+            "« + » à {} px, dernier onglet visible jusqu'à {fin_onglets} px : il recouvre la flèche",
+            b.x()
+        )
+    })?;
+    let d = rect(&f.bandeau_clavier().widget(), &f)?;
+    verifier(b.x() + b.width() <= d.x() + 0.5 || d.width() == 0.0, || {
+        "« + » chevauche la disposition du clavier".into()
+    })
 }
 
 fn texte(o: &Onglet) -> String {

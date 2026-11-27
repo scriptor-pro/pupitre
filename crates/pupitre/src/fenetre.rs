@@ -1405,13 +1405,32 @@ impl FenetrePupitre {
         let table = pupitre.raccourcis.borrow().clone();
         let (menu, sous_menu_shells) = bouton_menu(&table);
         let bouton_plus = bouton_nouvel_onglet(&table);
-        // Disposition du clavier à droite de la barre d'onglets, avant « + » et le menu.
+        // Disposition du clavier à droite de la barre d'onglets, avant le menu. La place
+        // réservée devant elle borne le « + » quand les onglets remplissent la barre : il ne
+        // recouvre alors ni les flèches de défilement des onglets ni la disposition.
         let disposition = pupitre.disposition.creer_bandeau();
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let place_plus = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        let (_, largeur_plus, _, _) = bouton_plus.measure(gtk::Orientation::Horizontal, -1);
+        place_plus.set_size_request(largeur_plus + ECART_PLUS, -1);
+        actions.append(&place_plus);
         actions.append(&disposition.widget());
-        actions.append(&bouton_plus);
         actions.append(&menu);
         carnet.set_action_widget(&actions, gtk::PackType::End);
+        // « + » juste après le dernier onglet, comme dans un navigateur : GtkNotebook ne place
+        // des éléments qu'aux deux bouts de sa barre, le bouton est donc posé par-dessus et
+        // replacé à chaque mise en page (onglet ajouté, fermé, renommé, fenêtre redimensionnée).
+        let superpose = gtk::Overlay::new();
+        superpose.set_child(Some(&carnet));
+        superpose.add_overlay(&bouton_plus);
+        {
+            let carnet = carnet.downgrade();
+            let place = place_plus.downgrade();
+            superpose.connect_get_child_position(move |s, enfant| {
+                let (carnet, place) = (carnet.upgrade()?, place.upgrade()?);
+                position_bouton_plus(s, &carnet, &place, enfant)
+            });
+        }
 
         let bandeau = BandeauMessages::new();
 
@@ -1419,7 +1438,7 @@ impl FenetrePupitre {
         let recherche = BarreRecherche::new();
         boite.append(bandeau.widget());
         boite.append(recherche.widget());
-        boite.append(&carnet);
+        boite.append(&superpose);
         fenetre.set_child(Some(&boite));
 
         let f = FenetrePupitre(Rc::new(FenetreInterne {
@@ -2529,7 +2548,62 @@ fn infobulle_nouvel_onglet(table: &TableRaccourcis) -> String {
     }
 }
 
-/// Bouton « + » de la barre d'onglets, à gauche du menu : active `win.nouvel-onglet`.
+/// Espace, en pixels, entre le dernier onglet et le bouton « + ».
+const ECART_PLUS: i32 = 4;
+
+/// Place du bouton « + » dans `superpose` : juste après le dernier onglet du carnet, centré sur
+/// sa ligne, sans dépasser `place` (réservée devant la disposition du clavier). Carnet vide :
+/// au début de la barre.
+fn position_bouton_plus(
+    superpose: &gtk::Overlay,
+    carnet: &gtk::Notebook,
+    place: &gtk::Box,
+    bouton: &gtk::Widget,
+) -> Option<gdk::Rectangle> {
+    let (_, largeur, _, _) = bouton.measure(gtk::Orientation::Horizontal, -1);
+    let (_, hauteur, _, _) = bouton.measure(gtk::Orientation::Vertical, largeur);
+    let borne = place.compute_bounds(superpose)?;
+    // Barre pleine : GtkNotebook masque les onglets hors de vue et affiche des flèches de
+    // défilement, la droite juste après le dernier onglet visible. Le « + » prend alors sa
+    // place réservée, après la flèche.
+    let deborde = (0..carnet.n_pages())
+        .filter_map(|i| carnet.nth_page(Some(i)))
+        .filter_map(|p| carnet.tab_label(&p).and_then(|l| l.parent()))
+        .any(|onglet| !onglet.is_child_visible());
+    if deborde {
+        let y = borne.y() + (borne.height() - hauteur as f32) / 2.0;
+        return Some(gdk::Rectangle::new(
+            borne.x().round() as i32,
+            y.max(0.0).round() as i32,
+            largeur,
+            hauteur,
+        ));
+    }
+    let dernier = carnet
+        .n_pages()
+        .checked_sub(1)
+        .and_then(|n| carnet.nth_page(Some(n)))
+        .and_then(|p| carnet.tab_label(&p))
+        .and_then(|l| l.parent())
+        .and_then(|onglet| onglet.compute_bounds(superpose));
+    let (x, centre) = match dernier {
+        Some(o) => (
+            o.x() + o.width() + ECART_PLUS as f32,
+            o.y() + o.height() / 2.0,
+        ),
+        None => (0.0, borne.y() + borne.height() / 2.0),
+    };
+    let x = x.min(borne.x()).max(0.0);
+    let y = (centre - hauteur as f32 / 2.0).max(0.0);
+    Some(gdk::Rectangle::new(
+        x.round() as i32,
+        y.round() as i32,
+        largeur,
+        hauteur,
+    ))
+}
+
+/// Bouton « + » de la barre d'onglets, après le dernier onglet : active `win.nouvel-onglet`.
 fn bouton_nouvel_onglet(table: &TableRaccourcis) -> gtk::Button {
     let b = gtk::Button::builder()
         .icon_name("list-add-symbolic")
