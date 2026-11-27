@@ -74,8 +74,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - Bouton « Ouvrir le fichier de configuration… » dans la fenêtre Réglages.
 - Bouton « + » placé juste à droite du dernier onglet (comme dans un navigateur).
 - ✅ **Indication de mode par onglet** (voir « Versions ultérieures », avancée dans l'étape 4) :
-  root local, SSH et admin, sur quatre canaux ; codée, mesurée (aucun écart mesurable au repos ni avec
-  élévateur ; mesure du flux non concluante) et vérifiée par les suites (`docs/verifications/etape-4.md`).
+  root local, SSH et admin, sur quatre canaux ; codée, mesurée (aucun écart significatif au repos ni
+  avec élévateur, 0,07 point au plus ; mesure du flux non concluante) et vérifiée par les suites (`docs/verifications/etape-4.md`).
   ⏳ **Vérification réelle chez le porteur attendue** (`sudo -i` avec mot de passe, `sudo vim`,
   `ssh` vers ses serveurs, `sudo -i` sur un serveur).
 - Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence (fait).
