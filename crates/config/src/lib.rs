@@ -18,7 +18,7 @@ pub use couleur::{contrast_ratio, ErreurCouleur, Rgb};
 pub use edition::{enregistrer_reglage, enregistrer_reglage_dans, modifier_cle, ErreurEdition};
 pub use fichier::{
     charger, chemin_config, config_defaut, creer_defaut_si_absent, dossier_etat, langue_configuree,
-    AnnonceFin, BandeauClavier, Config, ErreurConfig, Invite, ReglageRaccourci,
+    AnnonceFin, BandeauClavier, Config, ErreurConfig, Invite, ReglageRaccourci, ReglagesModes,
     ReglagesNotifications, ShellDeclare, ThemeChoix, ACTIONS_RACCOURCIS, CONFIG_DEFAUT,
     LANGUES_CONFIG,
 };

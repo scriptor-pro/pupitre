@@ -95,6 +95,14 @@ presse_papiers = true
 # La cloche sonne dans un onglet non affiché : ● sur l'onglet.
 cloche_onglet = true
 
+# Indication du mode de chaque onglet (SSH, admin, root).
+[modes]
+# Indiquer le mode de chaque onglet (root, SSH, admin) : onglet, cadre, titre, Orca.
+indiquer = true
+# Comptes SSH qui peuvent devenir root (membres du groupe sudo sur le serveur) :
+# « nom » pour tout serveur, « nom@serveur » pour un seul. Marque « ADMIN ».
+admins = []
+
 # Raccourcis clavier. Chaque ligne ci-dessous (sans le # du début) change le raccourci d'une
 # action ; une action absente garde son raccourci par défaut, indiqué ici.
 # Écriture : modificateurs Ctrl, Maj, Alt, Super joints par +, puis la touche : "Ctrl+Maj+T",

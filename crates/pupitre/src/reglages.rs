@@ -411,6 +411,13 @@ fn remplir(champs: &gtk::Box, config: &Config, etat: &gtk::Label) {
     for ((chemin, libelle), actif) in NOTIFICATIONS.iter().zip(valeurs) {
         case_ecrite(champs, etat, chemin, &t(libelle), actif);
     }
+    case_ecrite(
+        champs,
+        etat,
+        &["modes", "indiquer"],
+        &t("reglages-modes-indiquer"),
+        config.modes.indiquer,
+    );
 }
 
 #[cfg(test)]

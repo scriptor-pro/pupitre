@@ -439,4 +439,5 @@ reglages-notif-prog-onglet = Notification d'un programme : indicateur sur l'ongl
 reglages-notif-prog-bulle = Notification d'un programme : bulle du bureau
 reglages-notif-presse-papiers = Copie demandée par un programme : message
 reglages-notif-cloche = Cloche : indicateur sur l'onglet
+reglages-modes-indiquer = Indiquer le mode de chaque onglet
 menu-reglages = Réglages…

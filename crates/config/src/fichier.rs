@@ -73,6 +73,8 @@ pub struct Config {
     pub shells: Vec<ShellDeclare>,
     /// Section `[notifications]` : ce qui signale un événement, et par quel canal.
     pub notifications: ReglagesNotifications,
+    /// Section `[modes]` : indication du mode de chaque onglet (SSH, admin, root).
+    pub modes: ReglagesModes,
     /// Section `[raccourcis]` : une entrée par action dont le raccourci est changé (texte brut ;
     /// l'analyse et la validation se font dans Pupitre, qui garde le défaut en cas d'erreur).
     #[serde(deserialize_with = "raccourcis_lus")]
@@ -141,6 +143,45 @@ impl Default for ReglagesNotifications {
     }
 }
 
+/// Section `[modes]` : indication du mode (root, SSH, admin) de chaque onglet.
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ReglagesModes {
+    /// Indiquer le mode de chaque onglet (onglet, cadre, titre, annonces).
+    pub indiquer: bool,
+    /// Comptes SSH qui peuvent devenir root : `nom` (tout serveur) ou `nom@serveur`.
+    pub admins: Vec<String>,
+}
+
+impl Default for ReglagesModes {
+    fn default() -> Self {
+        ReglagesModes {
+            indiquer: true,
+            admins: Vec::new(),
+        }
+    }
+}
+
+impl ReglagesModes {
+    /// Le compte `utilisateur` connecté à `alias` (nom saisi) ou `hote` (nom réel) est-il
+    /// déclaré admin ? `nom` vaut pour tout serveur ; `nom@serveur` pour ce serveur seulement.
+    /// Nom comparé exactement, serveur sans tenir compte de la casse ASCII ; entrées vides
+    /// ignorées.
+    pub fn est_admin(&self, utilisateur: &str, alias: &str, hote: &str) -> bool {
+        if utilisateur.is_empty() {
+            return false;
+        }
+        self.admins.iter().any(|e| match e.split_once('@') {
+            None => e == utilisateur,
+            Some((nom, serveur)) => {
+                !serveur.is_empty()
+                    && nom == utilisateur
+                    && (serveur.eq_ignore_ascii_case(alias) || serveur.eq_ignore_ascii_case(hote))
+            }
+        })
+    }
+}
+
 /// Réglage `invite`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Invite {
@@ -198,6 +239,7 @@ impl Default for Config {
             bandeau_clavier: BandeauClavier::Drapeau,
             shells: Vec::new(),
             notifications: ReglagesNotifications::default(),
+            modes: ReglagesModes::default(),
             raccourcis: Vec::new(),
         }
     }
@@ -274,6 +316,8 @@ pub(crate) fn lire_toml_avec<T: de::DeserializeOwned>(
 const CLES_CONFIG: &str =
     "police, theme, curseur_clignote, historique_lignes, zoom_max_pourcent, langue, shell, invite, annonce_fin_commande, copie_selection, bandeau_clavier, shells, notifications";
 
+const CLES_MODES: &str = "indiquer, admins";
+
 const CLES_NOTIFICATIONS: &str =
     "fin_commande_onglet, fin_commande_bulle, programme_onglet, programme_bulle, presse_papiers, cloche_onglet";
 
@@ -317,6 +361,7 @@ pub(crate) fn erreur_toml(texte: &str, e: &toml::de::Error, cles: &str) -> Erreu
         Some(s) if derniere_section(texte, s.start) == Some("[notifications]") => {
             CLES_NOTIFICATIONS
         }
+        Some(s) if derniere_section(texte, s.start) == Some("[modes]") => CLES_MODES,
         _ => cles,
     };
     ErreurConfig {

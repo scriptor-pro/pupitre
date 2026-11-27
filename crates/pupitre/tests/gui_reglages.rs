@@ -37,6 +37,7 @@ const CHAMPS: &[&str] = &[
     "Notification d'un programme : bulle du bureau",
     "Copie demandée par un programme : message",
     "Cloche : indicateur sur l'onglet",
+    "Indiquer le mode de chaque onglet",
 ];
 
 fn main() {
@@ -72,6 +73,9 @@ fn main() {
     ex.lancer("changement_applique", || changement(&pupitre, &config));
     ex.lancer("notification_ecrite_dans_sa_table", || {
         notification(&pupitre, &config)
+    });
+    ex.lancer("mode_ecrit_dans_sa_table", || {
+        mode_indique(&pupitre, &config)
     });
     ex.lancer("bouton_ouvrir_le_fichier", || {
         bouton_ouvrir_fichier(&pupitre, &config)
@@ -296,6 +300,22 @@ fn notification(p: &Rc<Pupitre>, config: &Path) -> Resultat {
         !cfg.notifications.cloche_onglet && cfg.notifications.fin_commande_bulle,
         || format!("fichier : {texte:?}"),
     )?;
+    verifier(texte.starts_with(COMMENTAIRE), || {
+        "commentaire perdu".into()
+    })?;
+    fermer_reglages();
+    Ok(())
+}
+
+fn mode_indique(p: &Rc<Pupitre>, config: &Path) -> Resultat {
+    let w = preparer(p, config, &valide())?;
+    let c = case_pour(&w, "Indiquer le mode de chaque onglet")?;
+    verifier(c.is_active(), || "case décochée au départ".into())?;
+    c.set_active(false);
+    let texte = std::fs::read_to_string(config).unwrap();
+    let cfg = charger(config).map_err(|e| e.to_string())?;
+    verifier(!cfg.modes.indiquer, || format!("fichier : {texte:?}"))?;
+    verifier(texte.contains("[modes]"), || format!("fichier : {texte:?}"))?;
     verifier(texte.starts_with(COMMENTAIRE), || {
         "commentaire perdu".into()
     })?;

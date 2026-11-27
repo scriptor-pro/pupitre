@@ -532,3 +532,63 @@ fn config_contraste() -> R {
     assert_eq!(charger(&f)?.theme, ThemeChoix::ContrasteClair);
     Ok(())
 }
+
+#[test]
+fn modes_par_defaut() {
+    let m = Config::default().modes;
+    assert!(m.indiquer);
+    assert!(m.admins.is_empty());
+    let c: Config = toml::from_str("police = \"B612 Mono 11\"\n").unwrap();
+    assert_eq!(c.modes, m);
+}
+
+#[test]
+fn modes_lus() -> R {
+    let d = tempfile::tempdir()?;
+    let chemin = d.path().join("pupitre.toml");
+    std::fs::write(
+        &chemin,
+        "[modes]\nindiquer = false\nadmins = [\"deploy\", \"bob@serveur-web\"]\n",
+    )?;
+    let c = charger(&chemin).map_err(|e| e.message)?;
+    assert!(!c.modes.indiquer);
+    assert_eq!(c.modes.admins, ["deploy", "bob@serveur-web"]);
+    Ok(())
+}
+
+#[test]
+fn modes_cle_inconnue_refusee_avec_ligne() -> R {
+    let d = tempfile::tempdir()?;
+    let chemin = d.path().join("pupitre.toml");
+    std::fs::write(&chemin, "[modes]\nindiquer = true\nbip = true\n")?;
+    let e = charger(&chemin).unwrap_err();
+    assert_eq!(e.ligne, Some(3));
+    assert!(
+        e.message.starts_with("clé inconnue « bip »"),
+        "{}",
+        e.message
+    );
+    assert!(e.message.contains("admins"), "{}", e.message);
+    assert!(!e.message.contains("police"), "{}", e.message);
+    Ok(())
+}
+
+#[test]
+fn modes_est_admin() {
+    let m = pupitre_config::ReglagesModes {
+        indiquer: true,
+        admins: vec![
+            "deploy".into(),
+            "bob@serveur-web".into(),
+            String::new(),
+            "@x".into(),
+        ],
+    };
+    assert!(m.est_admin("deploy", "a", "b"));
+    assert!(!m.est_admin("Deploy", "a", "b"));
+    assert!(m.est_admin("bob", "serveur-web", "10.0.0.1"));
+    assert!(m.est_admin("bob", "autre", "SERVEUR-WEB"));
+    assert!(!m.est_admin("bob", "autre", "10.0.0.1"));
+    assert!(!m.est_admin("", "x", "x"));
+    assert!(!m.est_admin("alice", "serveur-web", "serveur-web"));
+}
