@@ -899,6 +899,14 @@ impl Flux {
         (curseur - (conservees - 1).max(0)).max(0)
     }
 
+    /// VTE a lu tout ce que le flux a reçu : rien en file ni en attente, et un repère de
+    /// repos atteint depuis les derniers octets (à l'écran alterné, où il n'y en a pas, il
+    /// suffit que tout ait été donné).
+    pub fn a_jour(&self) -> bool {
+        let e = self.etat.borrow();
+        e.attente.is_none() && e.file.is_empty() && (!e.octets_depuis_pos || self.ecran_alterne())
+    }
+
     /// Écran alternatif affiché (vim, less…) d'après le flux donné à VTE.
     pub fn ecran_alterne(&self) -> bool {
         self.suivi_ecran.borrow().alterne

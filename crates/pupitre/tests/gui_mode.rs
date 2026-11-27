@@ -21,7 +21,7 @@ use pupitre::polices::{dossier_polices, enregistrer_polices_embarquees};
 use pupitre_config::{
     couleurs_modes, theme_clair, theme_contraste_sombre, Config, ReglagesModes, ThemeChoix,
 };
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 use vte4::prelude::*;
@@ -75,6 +75,10 @@ fn main() {
     });
     ex.lancer("annonces_du_mode", || annonces_du_mode(&b));
     ex.lancer("mode_suit_l_onglet_detache", || mode_suit_detache(&b));
+    ex.lancer("indiquer_change_sans_annonce", || indiquer_sans_annonce(&b));
+    ex.lancer("reprise_garde_le_root_distant_en_silence", || {
+        reprise_root_distant(&b, &socket)
+    });
     drop(b);
     drop(p);
     fermer_sessions(&socket);
@@ -548,4 +552,128 @@ fn annonces_du_mode(b: &Banc) -> Resultat {
     })();
     pupitre::commandes::forcer_fenetre_active(false);
     r
+}
+
+/// Annonces de mode (root, SSH) parmi celles d'un onglet.
+fn annonces_de_mode(o: &Onglet) -> Vec<String> {
+    o.annonces()
+        .into_iter()
+        .filter(|t| t.contains("oot") || t.contains("SSH"))
+        .collect()
+}
+
+/// `indiquer` coupé puis rétabli (réglages relus) : l'affichage suit, sans annonce (« Fin de
+/// root » alors que l'onglet est toujours root serait faux).
+fn indiquer_sans_annonce(b: &Banc) -> Resultat {
+    pupitre::commandes::forcer_fenetre_active(true);
+    let r = (|| {
+        let o = b.nouvel_onglet()?;
+        taper(&o, &b.programme("faux-root"));
+        attendre_genre(&o, Genre::Root)?;
+        let n = o.annonces().len();
+        b.p.appliquer_config(Ok(config(false, &[])));
+        attendre_genre(&o, Genre::Aucun)?;
+        b.p.appliquer_config(Ok(config(true, &[])));
+        attendre_genre(&o, Genre::Root)?;
+        let nouvelles: Vec<String> = o.annonces().into_iter().skip(n).collect();
+        verifier(nouvelles.is_empty(), || {
+            format!("annonces au changement de réglage : {nouvelles:?}")
+        })?;
+        taper(&o, "exit");
+        attendre_genre(&o, Genre::Aucun)
+    })();
+    b.p.appliquer_config(Ok(config(true, &[])));
+    pupitre::commandes::forcer_fenetre_active(false);
+    r
+}
+
+/// Reprise (une seconde interface rattache les sessions, comme après un plantage) de deux
+/// onglets SSH à l'invite root du serveur, l'un en arrière-plan (terminal non affiché),
+/// l'autre affiché : tous deux reviennent ROOT, et l'onglet affiché n'annonce rien.
+fn reprise_root_distant(b: &Banc, socket: &Path) -> Resultat {
+    let fond = b.onglet_ssh()?;
+    taper(&fond, "printf 'root@srv:~# '");
+    attendre_genre(&fond, Genre::Root)?;
+    let o = b.onglet_ssh()?;
+    taper(&o, "printf 'root@srv:~# '");
+    attendre_genre(&o, Genre::Root)?;
+    pupitre::commandes::forcer_fenetre_active(true);
+    let app = gtk::Application::builder()
+        .application_id("fr.pupitre.TestModeReprise")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(gtk::gio::Cancellable::NONE)
+        .map_err(|e| e.to_string())?;
+    let reprise = Pupitre::demarrer(&app, socket.to_path_buf(), config(true, &[]));
+    let r = (|| {
+        let trouve = |id| {
+            reprise
+                .fenetres()
+                .into_iter()
+                .find_map(|f| f.onglets().into_iter().find(|x| x.terminal().id() == id))
+        };
+        let (id_fond, id) = (fond.terminal().id(), o.terminal().id());
+        verifier(
+            attendre(DELAI, || trouve(id_fond).is_some() && trouve(id).is_some()),
+            || "onglets non restaurés par la reprise".into(),
+        )?;
+        let rf = trouve(id_fond).ok_or("onglet restauré introuvable")?;
+        let r = trouve(id).ok_or("onglet restauré introuvable")?;
+        let f = fenetre_de(&reprise, &r).ok_or("fenêtre de la reprise")?;
+        verifier(f.onglet_actif().is_some_and(|c| Rc::ptr_eq(&c, &r)), || {
+            "le dernier onglet repris devrait être affiché".into()
+        })?;
+        attendre_genre(&r, Genre::Root)?;
+        attendre_genre(&rf, Genre::Root)?;
+        verifier(r.mode().root_distant && rf.mode().root_distant, || {
+            format!("{:?} / {:?}", r.mode(), rf.mode())
+        })?;
+        // Le mode est rétabli en silence, même après le calme qui suit le rejeu.
+        patienter(Duration::from_millis(800));
+        verifier(
+            r.mode().genre == Genre::Root && rf.mode().genre == Genre::Root,
+            || {
+                format!(
+                    "ROOT perdu après la reprise : {:?} / {:?}",
+                    r.mode(),
+                    rf.mode()
+                )
+            },
+        )?;
+        let a = annonces_de_mode(&r);
+        verifier(a.is_empty(), || {
+            format!("annonces pendant la reprise : {a:?}")
+        })?;
+        // Une fois la reprise finie, les changements de mode sont de nouveau annoncés.
+        taper(&r, "printf 'deploy@srv:~$ '");
+        attendre_genre(&r, Genre::Ssh)?;
+        let a = annonces_de_mode(&r);
+        verifier(a == ["Fin de root"], || {
+            format!("annonces après la reprise : {a:?}")
+        })?;
+        // L'onglet de l'arrière-plan, affiché, reste ROOT une fois le rejeu lu par VTE.
+        f.carnet()
+            .set_current_page(f.carnet().page_num(&rf.widget()));
+        verifier(
+            attendre(DELAI, || texte(&rf).contains("root@srv:~# ")),
+            || format!("rejeu jamais lu : {:?}", texte(&rf)),
+        )?;
+        patienter(Duration::from_millis(800));
+        verifier(rf.mode().genre == Genre::Root, || {
+            format!("ROOT perdu à l'affichage : {:?}", rf.mode())
+        })?;
+        let a = annonces_de_mode(&rf);
+        verifier(a.is_empty(), || format!("annonces à l'affichage : {a:?}"))
+    })();
+    pupitre::commandes::forcer_fenetre_active(false);
+    for g in reprise.fenetres() {
+        g.fenetre().destroy();
+    }
+    drop(reprise);
+    r?;
+    for x in [&o, &fond] {
+        taper(x, "exit");
+        attendre_genre(x, Genre::Aucun)?;
+    }
+    Ok(())
 }

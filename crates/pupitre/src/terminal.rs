@@ -676,6 +676,16 @@ impl TerminalOnglet {
         self.calme.actif.set(oui);
     }
 
+    /// Arme le suivi du calme comme une sortie (s'il est actif) : une relecture suivra.
+    pub fn relancer_calme(&self) {
+        self.calme.sortie();
+    }
+
+    /// VTE a lu tout ce qu'il a reçu (voir `Flux::a_jour`) : la ligne du curseur est à jour.
+    pub fn a_jour(&self) -> bool {
+        self.flux.a_jour()
+    }
+
     /// Écran alterné affiché (programme plein écran : vim, less…).
     pub fn ecran_alterne(&self) -> bool {
         self.flux.ecran_alterne()

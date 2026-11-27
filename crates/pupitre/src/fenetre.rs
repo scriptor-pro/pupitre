@@ -88,6 +88,11 @@ pub struct Onglet {
     termine: Cell<bool>,
     /// Rattaché après une reprise : la sortie est ignorée jusqu'à la relecture.
     attend_relecture: Cell<bool>,
+    /// Étape de la reprise pour le mode : rétabli en silence, sans annonce.
+    reprise: Cell<RepriseMode>,
+    /// Invite lue à la fin du rejeu (`mode::evaluer_invite`) : fait foi pour le root
+    /// distant tant que VTE n'a pas lu le rejeu (onglet non affiché).
+    invite_rejouee: Cell<Option<bool>>,
     /// Indicateur d'onglet : ✓, ✗ ou ● (voir `notifications`).
     indicateur: Cell<Indicateur>,
     /// Le ● vient de la cloche (et non d'une notification de programme) : nom « cloche ».
@@ -112,6 +117,16 @@ pub struct Onglet {
     reglages_modes: RefCell<ReglagesModes>,
     /// Mode affiché ; l'ancien est rendu par `recalculer_mode` (comparaison avant/après).
     mode: RefCell<ModeOnglet>,
+}
+
+/// Mode d'un onglet rattaché par une reprise : rétabli en silence (pas d'annonce) jusqu'au
+/// premier `Mode` reçu, puis, dans une session SSH, jusqu'à ce que VTE ait lu le rejeu et
+/// que la ligne du curseur ait été relue.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum RepriseMode {
+    Non,
+    AttendMode,
+    AttendLecture,
 }
 
 /// Largeur de l'étiquette d'onglet, en caractères : minimale, puis maximale.
@@ -224,21 +239,41 @@ impl Onglet {
     }
 
     /// Mode reçu du fond (root local, cible SSH) ; une autre cible efface le root distant.
+    /// Dans une session SSH, la ligne du curseur est relue au calme qui suit (elle peut ne
+    /// pas encore être à jour, après un rejeu par exemple).
     fn definir_mode_fond(&self, root_local: bool, ssh: Option<CibleSsh>) {
         self.root_local.set(root_local);
         if *self.ssh.borrow() != ssh {
             self.root_distant.set(false);
         }
-        self.terminal.suivre_calme(ssh.is_some());
+        let suivre = ssh.is_some();
+        self.terminal.suivre_calme(suivre);
         *self.ssh.borrow_mut() = ssh;
-        self.recalculer_root_distant();
-        self.recalculer_mode();
+        if self.reprise.get() == RepriseMode::AttendMode {
+            self.reprise.set(RepriseMode::AttendLecture);
+        }
+        self.relire_mode();
+        if suivre {
+            self.terminal.relancer_calme();
+        }
     }
 
-    /// Réglages `[modes]` relus.
+    /// Relit le root distant et recombine le mode ; finit la reprise si VTE a tout lu.
+    fn relire_mode(&self) {
+        self.recalculer_root_distant();
+        self.recalculer_mode();
+        if self.reprise.get() == RepriseMode::AttendLecture
+            && (self.ssh.borrow().is_none() || self.terminal.a_jour())
+        {
+            self.reprise.set(RepriseMode::Non);
+        }
+    }
+
+    /// Réglages `[modes]` relus : l'affichage suit, sans annonce (couper `indiquer` ne
+    /// fait pas sortir de root).
     fn definir_reglages_modes(&self, r: ReglagesModes) {
         *self.reglages_modes.borrow_mut() = r;
-        self.recalculer_mode();
+        self.recalculer_mode_avec(false);
         self.rafraichir_titre();
     }
 
@@ -249,6 +284,14 @@ impl Onglet {
     fn recalculer_root_distant(&self) {
         if self.ssh.borrow().is_none() {
             self.root_distant.set(false);
+            return;
+        }
+        // Reprise : tant que VTE n'a pas lu le rejeu, la ligne du curseur est périmée ;
+        // l'invite lue à la fin du rejeu fait foi.
+        if self.reprise.get() != RepriseMode::Non && !self.terminal.a_jour() {
+            if let Some(root) = self.invite_rejouee.get() {
+                self.root_distant.set(root);
+            }
             return;
         }
         let titre = self.terminal.titre_programme();
@@ -265,6 +308,11 @@ impl Onglet {
     /// Recombine le mode ; s'il change, l'étiquette, le cadre et le titre suivent.
     /// Rend `(avant, après)` en cas de changement (annonces : Task 8).
     fn recalculer_mode(&self) -> Option<(ModeOnglet, ModeOnglet)> {
+        self.recalculer_mode_avec(true)
+    }
+
+    /// Comme `recalculer_mode` ; `annoncer` faux : sans annonce (réglages relus).
+    fn recalculer_mode_avec(&self, annoncer: bool) -> Option<(ModeOnglet, ModeOnglet)> {
         let nouveau = mode::combiner(
             self.root_local.get(),
             self.ssh.borrow().as_ref(),
@@ -276,14 +324,20 @@ impl Onglet {
         }
         let avant = self.mode.replace(nouveau.clone());
         self.rafraichir_titre();
-        self.annoncer_mode(&avant, &nouveau);
+        if annoncer {
+            self.annoncer_mode(&avant, &nouveau);
+        }
         Some((avant, nouveau))
     }
 
     /// Annonce le changement de mode au lecteur d'écran, seulement dans l'onglet affiché
-    /// d'une fenêtre active et jamais pendant une reprise (relecture de l'historique).
+    /// d'une fenêtre active et jamais pendant une reprise (relecture de l'historique, mode
+    /// rétabli : voir `RepriseMode`).
     fn annoncer_mode(&self, avant: &ModeOnglet, apres: &ModeOnglet) {
-        if self.attend_relecture.get() || !self.visible_et_actif() {
+        if self.attend_relecture.get()
+            || self.reprise.get() != RepriseMode::Non
+            || !self.visible_et_actif()
+        {
             return;
         }
         let Some(texte) = mode::annonce(avant, apres) else {
@@ -1184,6 +1238,7 @@ impl Pupitre {
                         if let Some(o) = f.ajouter_onglet(s.id) {
                             o.occupe.set(s.busy);
                             o.attend_relecture.set(true);
+                            o.reprise.set(RepriseMode::AttendMode);
                             self.envoyer(ClientMsg::Attach { id: s.id });
                         }
                     }
@@ -1339,7 +1394,13 @@ impl Pupitre {
     fn rejouer(&self, id: SessionId, data: &[u8], marques: &[(u32, MarqueCommande)]) {
         if let Some(o) = self.onglet(id) {
             o.attend_relecture.set(false);
+            o.invite_rejouee.set(mode::evaluer_invite(
+                None,
+                &mode::derniere_ligne_du_rejeu(data),
+            ));
             o.terminal.rejouer(data, marques);
+            // Session SSH déjà connue : la ligne du curseur sera relue au calme.
+            o.terminal.relancer_calme();
             let faible = Rc::downgrade(&o);
             glib::timeout_add_local_once(DELAI_REDESSIN, move || {
                 if let Some(o) = faible.upgrade() {
@@ -2474,6 +2535,8 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         occupe: Cell::new(false),
         termine: Cell::new(false),
         attend_relecture: Cell::new(false),
+        reprise: Cell::new(RepriseMode::Non),
+        invite_rejouee: Cell::new(None),
         indicateur: Cell::new(Indicateur::Aucun),
         par_cloche: Cell::new(false),
         derniere_bulle: Cell::new(None),
@@ -2525,8 +2588,7 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         .terminal()
         .connect_termprop_changed(None, move |_, _| {
             if let Some(o) = faible.upgrade() {
-                o.recalculer_root_distant();
-                o.recalculer_mode();
+                o.relire_mode();
                 o.rafraichir_titre();
             }
         });
@@ -2534,8 +2596,7 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
     let faible = Rc::downgrade(&o);
     o.terminal.connecter_calme(move || {
         if let Some(o) = faible.upgrade() {
-            o.recalculer_root_distant();
-            o.recalculer_mode();
+            o.relire_mode();
         }
     });
 

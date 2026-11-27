@@ -91,6 +91,54 @@ pub fn evaluer_invite(titre: Option<&str>, ligne: &str) -> Option<bool> {
     }
 }
 
+/// Dernière ligne affichée par un rejeu (reprise), sans séquences d'échappement : ce que
+/// sera la ligne du curseur une fois le rejeu lu par VTE, dans le cas d'une invite. Sert à
+/// rétablir le root distant avant que VTE ait lu le rejeu (onglet non affiché).
+pub fn derniere_ligne_du_rejeu(data: &[u8]) -> String {
+    let debut = data.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+    let mut texte = Vec::new();
+    let mut i = debut;
+    while i < data.len() {
+        match data[i] {
+            0x1b => {
+                i += 1;
+                match data.get(i) {
+                    // CSI : jusqu'à l'octet final (0x40 à 0x7e).
+                    Some(b'[') => {
+                        i += 1;
+                        while i < data.len() && !(0x40..=0x7e).contains(&data[i]) {
+                            i += 1;
+                        }
+                        i += 1;
+                    }
+                    // OSC, DCS, APC… : jusqu'à BEL ou ESC \.
+                    Some(b']' | b'P' | b'_' | b'^' | b'X') => {
+                        i += 1;
+                        while i < data.len() && data[i] != 0x07 && data[i] != 0x1b {
+                            i += 1;
+                        }
+                        if data.get(i) == Some(&0x1b) {
+                            i += 1;
+                        }
+                        i += 1;
+                    }
+                    _ => i += 1,
+                }
+            }
+            b'\r' => {
+                texte.clear();
+                i += 1;
+            }
+            b if b < 0x20 || b == 0x7f => i += 1,
+            b => {
+                texte.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&texte).into_owned()
+}
+
 /// Heuristique de root distant : titre ou ligne du curseur.
 pub fn ressemble_a_root(titre: Option<&str>, ligne_curseur: &str) -> bool {
     if titre.is_some_and(|t| t.starts_with("root@")) {
@@ -335,6 +383,30 @@ pub fn prefixe_fenetre(genre: Genre) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn derniere_ligne_du_rejeu_lue() {
+        assert_eq!(
+            derniere_ligne_du_rejeu(b"printf 'root@srv:~# '\r\nroot@srv:~# "),
+            "root@srv:~# "
+        );
+        // Séquences d'échappement (couleurs, titre, marques) retirées ; retour chariot.
+        assert_eq!(
+            derniere_ligne_du_rejeu(
+                b"a\r\n\x1b]0;titre\x07\x1b]133;A\x1b\\\x1b[01;31mroot@srv\x1b[00m:~# "
+            ),
+            "root@srv:~# "
+        );
+        assert_eq!(
+            derniere_ligne_du_rejeu(b"vieux\rdeploy@srv:~$ "),
+            "deploy@srv:~$ "
+        );
+        assert_eq!(derniere_ligne_du_rejeu(b"sortie\r\n"), "");
+        assert_eq!(derniere_ligne_du_rejeu(b""), "");
+        // Invalide en UTF-8, coupé au milieu d'une séquence : sans panique.
+        let _ = derniere_ligne_du_rejeu(b"\xff\xfe\x1b[");
+        let _ = derniere_ligne_du_rejeu(b"\x1b]0;sans fin");
+    }
 
     #[test]
     fn invite_evaluee() {
