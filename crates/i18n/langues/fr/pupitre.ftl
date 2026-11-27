@@ -407,6 +407,7 @@ edition-syntaxe = pupitre.toml n'a pas pu être modifié : { $detail }
 edition-pas-une-table = « { $cle } » n'est pas une table dans pupitre.toml ; réglage non enregistré.
 edition-ecriture = pupitre.toml n'a pas pu être écrit : { $erreur }
 reglages-titre = Réglages de Pupitre
+reglages-ouvrir-fichier = Ouvrir le fichier de configuration…
 reglages-enregistre = Enregistré.
 reglages-police = Police
 reglages-taille = Taille de la police

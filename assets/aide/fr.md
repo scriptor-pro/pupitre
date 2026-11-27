@@ -430,8 +430,10 @@ l'ordre des clés ni aux clés que la fenêtre ne connaît pas ; l'ancien conten
 `pupitre.toml.bak`. Si le fichier contient une erreur, la fenêtre s'ouvre en lecture seule et
 vous demande de la corriger d'abord : elle n'écrase jamais un fichier invalide. Les raccourcis
 se changent dans le fichier (section `[raccourcis]`, clé `reglages` pour ouvrir cette fenêtre).
+Le bouton « Ouvrir le fichier de configuration… », en bas de la fenêtre, ouvre `pupitre.toml`
+dans votre éditeur, y compris pour corriger une erreur.
 
-**Menu ▸ Préférences** ouvre aussi directement les fichiers dans votre éditeur de texte :
+**Le menu** ouvre aussi directement les fichiers dans votre éditeur de texte :
 « Modifier la configuration… » (`pupitre.toml`), « Modifier l'invite… » (`starship.toml`),
 « Modifier les connexions… » (`connexions.toml`). Si aucune application n'est associée aux
 fichiers `.toml` sur votre système, Pupitre prend votre éditeur de texte par défaut (celui des

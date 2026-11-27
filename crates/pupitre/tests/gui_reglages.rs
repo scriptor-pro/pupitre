@@ -30,7 +30,7 @@ const CHAMPS: &[&str] = &[
     "Invite de commande",
     "Annonce de fin de commande",
     "Copier le texte sélectionné à la souris",
-    "Bandeau de disposition du clavier",
+    "Indicateur de disposition du clavier",
     "Fin de commande : indicateur sur l'onglet",
     "Fin de commande : bulle du bureau",
     "Notification d'un programme : indicateur sur l'onglet",
@@ -72,6 +72,9 @@ fn main() {
     ex.lancer("changement_applique", || changement(&pupitre, &config));
     ex.lancer("notification_ecrite_dans_sa_table", || {
         notification(&pupitre, &config)
+    });
+    ex.lancer("bouton_ouvrir_le_fichier", || {
+        bouton_ouvrir_fichier(&pupitre, &config)
     });
     ex.lancer("fichier_invalide_lecture_seule", || {
         lecture_seule(&pupitre, &config)
@@ -297,6 +300,43 @@ fn notification(p: &Rc<Pupitre>, config: &Path) -> Resultat {
         "commentaire perdu".into()
     })?;
     fermer_reglages();
+    Ok(())
+}
+
+/// Bouton « Ouvrir le fichier de configuration… » : présent que le fichier soit valide ou non
+/// (un fichier invalide se corrige justement dans l'éditeur), il ouvre `pupitre.toml` dans un
+/// nouvel onglet de la fenêtre d'où viennent les réglages (`$VISUAL`, comme le menu).
+fn bouton_ouvrir_fichier(p: &Rc<Pupitre>, config: &Path) -> Resultat {
+    const LIBELLE: &str = "Ouvrir le fichier de configuration…";
+    for contenu in [valide(), "theme = \"inconnu\"\n".to_string()] {
+        let w = preparer(p, config, &contenu)?;
+        let bouton = tous(&w)
+            .into_iter()
+            .filter_map(|x| x.downcast::<gtk::Button>().ok())
+            .find(|b| b.label().as_deref() == Some(LIBELLE))
+            .ok_or_else(|| format!("bouton « {LIBELLE} » absent (fichier : {contenu:?})"))?;
+        let f = premiere_fenetre(p)?;
+        let avant = f.onglets().len();
+        let (visual, editor) = (std::env::var_os("VISUAL"), std::env::var_os("EDITOR"));
+        std::env::set_var("VISUAL", "tail -n 200 -f");
+        std::env::remove_var("EDITOR");
+        bouton.emit_clicked();
+        for (v, a) in [("VISUAL", visual), ("EDITOR", editor)] {
+            match a {
+                Some(a) => std::env::set_var(v, a),
+                None => std::env::remove_var(v),
+            }
+        }
+        let ok = attendre(Duration::from_secs(10), || f.onglets().len() == avant + 1);
+        verifier(ok, || "pas de nouvel onglet pour l'éditeur".into())?;
+        let o = f.onglet_actif().ok_or("aucun onglet actif")?;
+        verifier(o.titre() == "pupitre.toml", || {
+            format!("titre de l'onglet : {:?}", o.titre())
+        })?;
+        // L'onglet de l'éditeur reste ouvert (le fermer demanderait confirmation : `tail`
+        // tourne) ; les tests suivants ne comptent pas les onglets.
+        fermer_reglages();
+    }
     Ok(())
 }
 

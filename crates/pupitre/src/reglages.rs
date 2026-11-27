@@ -131,6 +131,21 @@ pub fn ouvrir_reglages(app: &gtk::Application, parent: &gtk::Window) {
     defilement.set_child(Some(&colonne));
     defilement.set_vexpand(true);
     racine.append(&defilement);
+    // Ouvre pupitre.toml dans l'éditeur, comme « Modifier la configuration… » du menu : utile
+    // pour un réglage absent de cette fenêtre, et pour corriger un fichier invalide.
+    let ouvrir = gtk::Button::with_label(&t("reglages-ouvrir-fichier"));
+    ouvrir.set_halign(gtk::Align::End);
+    ouvrir.set_margin_top(12);
+    ouvrir.set_margin_bottom(12);
+    ouvrir.set_margin_start(12);
+    ouvrir.set_margin_end(12);
+    let origine = parent.downgrade();
+    ouvrir.connect_clicked(move |_| {
+        if let Some(p) = origine.upgrade() {
+            let _ = WidgetExt::activate_action(&p, "win.prefs-configuration", None);
+        }
+    });
+    racine.append(&ouvrir);
     fenetre.set_child(Some(&racine));
     // Échap ferme (explicite, comme pour l'aide et « À propos »).
     let clavier = gtk::EventControllerKey::new();

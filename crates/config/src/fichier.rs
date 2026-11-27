@@ -67,7 +67,7 @@ pub struct Config {
     pub annonce_fin_commande: AnnonceFin,
     /// Texte sélectionné à la souris copié dans le presse-papiers au relâchement du bouton.
     pub copie_selection: bool,
-    /// Bandeau de disposition du clavier : nom complet, code court ou masqué.
+    /// Indicateur de disposition du clavier : drapeau, nom complet, code court ou masqué.
     pub bandeau_clavier: BandeauClavier,
     /// Commandes proposées dans « Nouvel onglet avec » (lancées telles quelles).
     pub shells: Vec<ShellDeclare>,
