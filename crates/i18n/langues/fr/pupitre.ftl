@@ -442,3 +442,20 @@ reglages-notif-presse-papiers = Copie demandée par un programme : message
 reglages-notif-cloche = Cloche : indicateur sur l'onglet
 reglages-modes-indiquer = Indiquer le mode de chaque onglet
 menu-reglages = Réglages…
+
+# Mode d'un onglet (root, SSH, admin) : étiquette, annonces, infobulle.
+# Les symboles ⇄ ⚑ ⚠ font partie du format et restent dans le code.
+mode-mot-root = ROOT
+mode-mot-admin = ADMIN
+mode-separateur = { " · " }
+mode-annonce-root = Root
+mode-annonce-fin-root = Fin de root
+mode-annonce-ssh = Connexion SSH à { $cible }
+mode-annonce-admin = Admin
+mode-infobulle-root = Root : les commandes s'exécutent avec tous les droits
+mode-infobulle-ssh = Connexion SSH à { $cible }
+mode-infobulle-admin = Connexion SSH à { $cible }, compte administrateur
+mode-nom-ssh = { $titre }, connexion SSH
+mode-nom-admin = { $titre }, admin, connexion SSH
+mode-nom-root = { $titre }, root
+mode-nom-root-distant = { $titre }, root, connexion SSH
