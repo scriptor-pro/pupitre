@@ -20,6 +20,7 @@ config-recu-booleen = la valeur { $v }
 config-attendu-booleen = true ou false
 config-attendu-texte = un texte entre guillemets
 config-attendu-entier = un nombre entier
+config-attendu-liste = une liste entre crochets
 config-theme-inconnu = thème « { $v } » inconnu : valeurs possibles « sombre », « clair », « contraste-sombre », « contraste-clair », « systeme », ou le chemin d'un fichier de thème commençant par / ou ~/
 config-police-vide = police vide : indiquer une famille et une taille, ex. « B612 Mono 11 »
 config-historique-limites = historique de { $v } lignes hors limites (de 0 à { $max })

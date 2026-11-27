@@ -592,3 +592,19 @@ fn modes_est_admin() {
     assert!(!m.est_admin("", "x", "x"));
     assert!(!m.est_admin("alice", "serveur-web", "serveur-web"));
 }
+
+#[test]
+fn cle_inconnue_du_haut_liste_modes_et_raccourcis() {
+    let e = erreur("bip = 1\n");
+    assert_eq!(e.ligne, Some(1));
+    assert!(e.message.contains("modes"), "{}", e.message);
+    assert!(e.message.contains("raccourcis"), "{}", e.message);
+}
+
+#[test]
+fn modes_admins_texte_refuse_en_francais() {
+    let e = erreur("[modes]\nadmins = \"deploy\"\n");
+    assert_eq!(e.ligne, Some(2), "{e:?}");
+    assert!(e.message.contains("liste"), "{}", e.message);
+    assert!(!e.message.contains("sequence"), "{}", e.message);
+}

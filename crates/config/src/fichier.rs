@@ -314,7 +314,7 @@ pub(crate) fn lire_toml_avec<T: de::DeserializeOwned>(
 }
 
 const CLES_CONFIG: &str =
-    "police, theme, curseur_clignote, historique_lignes, zoom_max_pourcent, langue, shell, invite, annonce_fin_commande, copie_selection, bandeau_clavier, shells, notifications";
+    "police, theme, curseur_clignote, historique_lignes, zoom_max_pourcent, langue, shell, invite, annonce_fin_commande, copie_selection, bandeau_clavier, shells, notifications, modes, raccourcis";
 
 const CLES_MODES: &str = "indiquer, admins";
 
@@ -444,6 +444,7 @@ fn traduire_attendu(a: &str) -> String {
     match a {
         "a boolean" => t("config-attendu-booleen"),
         "a string" => t("config-attendu-texte"),
+        "a sequence" => t("config-attendu-liste"),
         "i64" | "u64" | "u32" | "u16" => t("config-attendu-entier"),
         _ => a.to_owned(),
     }
