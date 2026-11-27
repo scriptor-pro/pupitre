@@ -10,6 +10,8 @@
 # Rien n'approche la session du porteur : Xvfb privé, HOME et XDG_RUNTIME_DIR jetables,
 # bus D-Bus propre, socket du fond propre. Affiche : « fond_pct pupitre_pct ».
 set -euo pipefail
+[ $# -ge 2 ] || { echo "usage : $0 DOSSIER_BINAIRES repos|flux|faux-sudo [SECONDES]" >&2; exit 2; }
+case $2 in repos|flux|faux-sudo) ;; *) echo "scénario inconnu : $2" >&2; exit 2 ;; esac
 bin=$(realpath "$1"); scenario=$2; duree=${3:-30}
 # Le dossier jetable est créé avant xvfb-run pour que le bus D-Bus et gvfs héritent déjà de
 # l'environnement isolé (jamais de /run/user/UID du porteur).

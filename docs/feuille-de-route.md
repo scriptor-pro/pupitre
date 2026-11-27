@@ -51,7 +51,7 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 | 7 | « À propos », `pupitre -v`, bouton « + » (nouvel onglet) | ✅ |
 | 8 | Fenêtre de réglages (écrit `pupitre.toml` en gardant ses commentaires) | ✅ |
 | 9 | Restes de l'étape 3 : M7 (recherche des shells hors du fil GTK), N4 (double Entrée) | ✅ |
-| 10 | Orca 26/26, isolement, VM Sway / GNOME / KDE | ✅ |
+| 10 | Orca 26/27 (échec connu : 25, À propos), isolement, VM Sway / GNOME / KDE | ✅ |
 | 11 | Vérification de fin d'étape | 🔶 |
 
 **Reste à faire pour clore l'étape 4**
@@ -60,7 +60,7 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - ⏳ Examiner la bande vide sous le terminal et la dernière ligne de nano coupée (largeur en
   colonnes ?).
 - ⏳ Relancer les VM (le contrôle de l'indicateur de disposition a changé).
-- ⏳ Relecture finale indépendante (≈ 30 remarques mineures différées), corrections, Orca 26/26.
+- ⏳ Relecture finale indépendante (≈ 30 remarques mineures différées), corrections, Orca 27/27 (corriger l'échec 25 : Orca lit « À propos onglet de page », cause probable `966b1fb`).
 - ⏳ `docs/verifications/etape-4.md`, plan coché, `suivi-tokens.md`.
 - ⏳ Fusion dans `main` (en intégrant `ddd8422`), paquet reconstruit et réinstallé ; envoi au
   dépôt distant seulement sur demande.
@@ -74,8 +74,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - Bouton « Ouvrir le fichier de configuration… » dans la fenêtre Réglages.
 - Bouton « + » placé juste à droite du dernier onglet (comme dans un navigateur).
 - ✅ **Indication de mode par onglet** (voir « Versions ultérieures », avancée dans l'étape 4) :
-  root local, SSH et admin, sur quatre canaux ; codée, mesurée (aucun coût processeur
-  mesurable) et vérifiée par les suites (`docs/verifications/etape-4.md`).
+  root local, SSH et admin, sur quatre canaux ; codée, mesurée (aucun surcoût visible ;
+  mesure du flux non concluante) et vérifiée par les suites (`docs/verifications/etape-4.md`).
   ⏳ **Vérification réelle chez le porteur attendue** (`sudo -i` avec mot de passe, `sudo vim`,
   `ssh` vers ses serveurs, `sudo -i` sur un serveur).
 - Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence (fait).
@@ -102,8 +102,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 
 ## Versions ultérieures (prévues, non datées)
 
-- **Indication de mode par onglet** [demandé le 2026-11-11 ; avancée dans l'étape 4 le 2026-11-27] : root, SSH, conteneur, saisie
-  masquée, affichage figé. Détection par le processus de fond (programme au premier plan, OSC 7,
+- **Indication de mode par onglet** [demandé le 2026-11-11 ; avancée dans l'étape 4 le 2026-11-27] : root, SSH et admin livrés dans l'étape 4 ;
+  conteneur, saisie masquée et affichage figé restent pour plus tard. Détection par le processus de fond (programme au premier plan, OSC 7,
   titre `root@`) ; information sur quatre canaux (onglet avec symbole et mot, cadre coloré — rayé
   pour root —, titre de fenêtre, annonce Orca) ; couleurs tirées du thème.
 - **Téléchargement de polices à la demande** [principe décidé] : uniquement sur action de

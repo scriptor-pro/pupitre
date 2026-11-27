@@ -49,10 +49,12 @@ bien sous 1 point. Pendant le flux, le fond est saturé par la lecture du PTY da
 versions (≈ 50 %) ; la dispersion d'une répétition à l'autre (12 points pour le fond, 37 pour
 l'interface, qui dépend de la cadence de dessin sous Xvfb sans gestionnaire de fenêtres) dépasse
 largement tout écart entre A et B, et les médianes ne vont pas dans le sens d'un surcoût de B.
-Conclusion : coût de la détection de mode non mesurable ; attendu confirmé. Limite : la mesure
-du flux ne peut pas établir un écart inférieur à la dispersion (≈ 10 points) ; la détection
-n'ayant lieu qu'à chaque changement de groupe de premier plan (au plus un parcours de /proc
-par commande), un surcoût caché y serait de toute façon négligeable devant le flux lui-même.
+Conclusion : au repos et avec un élévateur au premier plan, l'attendu (moins de 1 point) est
+confirmé (écart de 0,07 point au plus). Pendant le flux, la mesure est **non concluante** : la
+dispersion (≈ 12 points pour le fond, 37 pour l'interface) dépasse tout écart entre A et B (médianes :
+−1,9 point pour le fond, −10,6 pour l'interface), qui ne peut donc être établi. Bilan : aucun
+surcoût visible, mesure du flux non concluante. Argument théorique seulement : la détection n'a
+lieu qu'à chaque changement de groupe de premier plan, au plus un parcours de /proc par commande.
 
 ### Suites complètes sur `26c0f70` (journaux : `target/etape4/`)
 
@@ -61,12 +63,12 @@ par commande), un surcoût caché y serait de toute façon négligeable devant l
 | `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` | 0 avertissement, formatage conforme |
 | `scripts/test-x11.sh --no-fail-fast` | 628 tests réussis ; 15 échecs : 14 de `gui_ssh` (« pas de fenêtre », fenêtre de phrase de passe) et `cout_borne_du_redimensionnement` (209 ms pour 200 ms au plus). Relance de `gui_ssh` et `gui_commandes` seuls : 45 sur 45 réussis |
 | `scripts/test-wayland.sh --no-fail-fast` | 638 tests réussis ; 1 échec : `cout_borne_du_redimensionnement` (207,7 ms pour 200 ms). Relance de `gui_commandes` seul : réussi (28 sur 28 dans ce fichier) |
-| `scripts/test-orca.sh` | 26/27. Seul échec : vérification 25 (« À propos : fenêtre et version lues » : Orca lit « À propos onglet de page » au lieu de la version), connu et antérieur au mode par onglet, hors périmètre. Les vérifications 26 (bouton « + ») et 27 (mode Root annoncé) réussissent |
+| `scripts/test-orca.sh` | 26/27. Seul échec : vérification 25 (« À propos : fenêtre et version lues » : Orca lit « À propos onglet de page » au lieu de la version), échoue à l'identique sur `26c0f70` et sur un HEAD sans les changements d'interface de ce travail ; Orca lit « À propos onglet de page » au lieu de la version ; cause probable : le commit `966b1fb` (page Licence ajoutée à la fenêtre À propos) ; à corriger à part avant de clore l'étape 4. Les vérifications 26 (bouton « + ») et 27 (mode Root annoncé) réussissent |
 
-Les échecs de la première passe sont des tests dépendants de la charge ou du minutage
-(`cout_borne_du_redimensionnement` est déjà noté instable à l'étape 3 ; `gui_ssh` dépend de la
-vitesse d'apparition de la fenêtre de phrase de passe) ; aucun ne touche au code du mode, tous
-réussissent seuls.
+Échecs de la première passe, tous réussis seuls. `cout_borne_du_redimensionnement` (209 ms et
+207 ms pour 200 ms au plus) : minutage sous charge, déjà noté instable à l'étape 3. Les 14 échecs
+de `gui_ssh` (uniquement dans la passe X11 complète, pas sous Wayland) ont une **cause inconnue**,
+non élucidée ; ils ne touchent pas au code du mode.
 
 ### Paquet
 
