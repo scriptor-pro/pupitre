@@ -64,6 +64,7 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - ⏳ Relancer les VM (le contrôle de l'indicateur de disposition a changé).
 - ⏳ Relecture finale indépendante (≈ 30 remarques mineures différées), corrections, Orca 27/27 (corriger l'échec 25 : Orca lit « À propos onglet de page », cause probable `966b1fb`).
 - ⏳ `docs/verifications/etape-4.md`, plan coché, `suivi-tokens.md`.
+- ⏳ Publier `0.4.0` (`docs/versions.md` : `CHANGELOG.md` daté, étiquette `v0.4.0`).
 - ⏳ Fusion dans `main` (en intégrant `ddd8422`), paquet reconstruit et réinstallé ; envoi au
   dépôt distant seulement sur demande.
 

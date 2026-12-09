@@ -9,8 +9,13 @@ use gtk::prelude::*;
 use pupitre_i18n::{t, ta, ArgI18n};
 use std::cell::RefCell;
 
-/// Version de Pupitre (celle du paquet).
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Version de Pupitre, celle du paquet (voir `docs/versions.md`) : `scripts/construire-deb.sh`
+/// la donne par `PUPITRE_VERSION` (« 0.4.0 », ou « 0.4.0~git20261209.412.93cee3d » pour un
+/// paquet d'essai). Compilé hors du script : version du `Cargo.toml` suivie de « -dev ».
+pub const VERSION: &str = match option_env!("PUPITRE_VERSION") {
+    Some(v) => v,
+    None => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
+};
 /// Site du projet (`repository` du `Cargo.toml`).
 pub const DEPOT: &str = env!("CARGO_PKG_REPOSITORY");
 /// Texte complet de la licence de Pupitre (GPL 3), embarqué dans l'exécutable.

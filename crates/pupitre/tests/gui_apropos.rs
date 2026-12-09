@@ -148,7 +148,7 @@ fn apropos_contenu(p: &Rc<Pupitre>) -> Resultat {
     let version = d.version().map(|v| v.to_string()).unwrap_or_default();
     verifier(
         version.starts_with("Version ")
-            && version.contains("0.1.0")
+            && version.contains(pupitre::apropos::VERSION)
             && version.ends_with(" · Licence GNU GPL 3 ou ultérieure"),
         || format!("version : {version:?}"),
     )?;

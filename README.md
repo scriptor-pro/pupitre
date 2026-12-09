@@ -23,7 +23,7 @@ Debian 13 (trixie) ou plus récent, ou une distribution qui en dérive (GTK 4.18
 minimum) :
 
 ```
-sudo apt install ./pupitre_0.1.0-1_amd64.deb
+sudo apt install ./pupitre_<version>_amd64.deb
 ```
 
 `apt` installe aussi les dépendances. Starship et un trousseau (GNOME Keyring, KWallet ou

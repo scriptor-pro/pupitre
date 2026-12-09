@@ -221,13 +221,15 @@ fn pupitre_polices_refuse_un_argument() {
     assert_eq!(code, 2);
 }
 
-/// `pupitre -v` et `--version` : « pupitre 0.1.0 » sur une ligne, code 0, sans affichage.
+/// `pupitre -v` et `--version` : « pupitre 0.4.0-dev » (compilé hors du script de paquet) sur
+/// une ligne, code 0, sans affichage.
 #[test]
 fn version_courte_et_longue() {
     let d = tempfile::tempdir().unwrap();
     for option in ["-v", "--version"] {
         let (code, sortie) = pupitre(d.path(), &[option]);
         assert_eq!(code, 0, "{sortie}");
-        assert_eq!(sortie, "pupitre 0.1.0\n");
+        assert_eq!(sortie, format!("pupitre {}\n", pupitre::apropos::VERSION));
+        assert!(sortie.starts_with(concat!("pupitre ", env!("CARGO_PKG_VERSION"))));
     }
 }

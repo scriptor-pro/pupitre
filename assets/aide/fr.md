@@ -195,7 +195,7 @@ Tout Pupitre s'utilise au clavier.
   projet, la licence (GNU GPL version 3 ou toute version ultérieure) et, dans « Crédits », les
   polices fournies avec leur licence (SIL Open Font License 1.1). Une seule fenêtre ; Échap la
   ferme. `pupitre -v` (ou `--version`) affiche la version dans le terminal, par exemple
-  « pupitre 0.1.0 ».
+  « pupitre 0.4.0 ».
 - **Orca** lit le texte du terminal, le nom des onglets, les menus, les dialogues et chaque
   message de Pupitre. Quand le focus arrive sur la barre d'onglets, Orca indique aussi les
   onglets qui signalent quelque chose (cloche, commande finie, notification).
@@ -588,7 +588,7 @@ appliqué. `pupitre check --theme CHEMIN` fait la même vérification sans ouvri
 | `pupitre check --theme CHEMIN` | vérifie un fichier de thème |
 | `pupitre aide`, `pupitre help` | affiche cette aide complète dans le terminal |
 | `pupitre --help`, `pupitre -h` | affiche le résumé des commandes |
-| `pupitre -v`, `pupitre --version` | affiche la version (« pupitre 0.1.0 ») |
+| `pupitre -v`, `pupitre --version` | affiche la version (« pupitre 0.4.0 ») |
 | `pupitre polices` | liste les polices à chasse fixe utilisables, celles fournies avec Pupitre étant marquées |
 | `pupitre shells` | liste les shells installés, leur niveau de prise en charge, et la commande d'installation de ceux qui manquent |
 

@@ -2,6 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Construit le paquet Debian de Pupitre : target/deb/pupitre_<version>-<révision>_<arch>.deb
 #
+# Numéro de version (politique : docs/versions.md) :
+#   - commit étiqueté v<version du Cargo.toml>, arbre propre : <version>          (ex. 0.4.0)
+#   - sinon, paquet d'essai : <version>~git<date du commit>.<nombre de commits>.<commit>
+#     (ex. 0.4.0~git20261209.412.93cee3d), suivi de « .modifie » si des fichiers suivis par git
+#     ont des modifications non commitées. Le « ~ » le classe avant la version publiée.
+# Le numéro est compilé dans les exécutables (PUPITRE_VERSION) : `pupitre --version` et
+# « À propos » l'affichent.
+#
 # Usage : scripts/construire-deb.sh [--sans-compiler]
 #   --sans-compiler  réutilise target/release (déjà compilé avec `cargo build --release --locked`)
 #
@@ -26,19 +34,35 @@ SITE="https://github.com/scriptor-pro/pupitre"
 ID=fr.pupitre.Pupitre
 BINAIRES=(pupitre pupitre-fond pupitre-askpass)
 
-VERSION="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
-[ -n "$VERSION" ] || { echo "pupitre: version introuvable dans Cargo.toml" >&2; exit 1; }
+BASE="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+[ -n "$BASE" ] || { echo "pupitre: version introuvable dans Cargo.toml" >&2; exit 1; }
+MODIFIE=""
+[ -z "$(git status --porcelain --untracked-files=no)" ] || MODIFIE=".modifie"
+if [ -z "$MODIFIE" ] && git describe --exact-match --tags --match "v$BASE" HEAD >/dev/null 2>&1; then
+  VERSION="$BASE"
+else
+  JOUR="$(git show -s --format=%cd --date=format:%Y%m%d HEAD)"
+  VERSION="$BASE~git$JOUR.$(git rev-list --count HEAD).$(git rev-parse --short=7 HEAD)$MODIFIE"
+fi
+[ -z "$MODIFIE" ] || echo "pupitre: attention, modifications non commitées : version $VERSION" >&2
 ARCH="$(dpkg --print-architecture)"
 NOM="${PAQUET}_${VERSION}-${REVISION}_${ARCH}"
 SORTIE="$DEPOT/target/deb"
 RACINE="$SORTIE/$NOM"
 
 if [ "${1:-}" != "--sans-compiler" ]; then
-  cargo build --release --locked
+  PUPITRE_VERSION="$VERSION" cargo build --release --locked
 fi
 for b in "${BINAIRES[@]}"; do
   [ -x "target/release/$b" ] || { echo "pupitre: target/release/$b absent" >&2; exit 1; }
 done
+# Les exécutables doivent porter le numéro du paquet (piège de --sans-compiler).
+COMPILEE="$(target/release/pupitre --version)"
+[ "$COMPILEE" = "pupitre $VERSION" ] || {
+  echo "pupitre: target/release/pupitre dit « $COMPILEE », le paquet serait $VERSION" >&2
+  echo "pupitre: recompiler avec PUPITRE_VERSION=$VERSION (ou sans --sans-compiler)" >&2
+  exit 1
+}
 
 rm -rf "$RACINE" "$SORTIE/$NOM.deb"
 mkdir -p "$RACINE/DEBIAN" "$RACINE/usr/bin" "$RACINE/usr/share/$PAQUET" \
@@ -58,6 +82,7 @@ cp -r assets/icones/hicolor "$RACINE/usr/share/icons/"
 
 # Documentation.
 install -m 0644 README.md "$RACINE/usr/share/doc/$PAQUET/README.md"
+install -m 0644 CHANGELOG.md "$RACINE/usr/share/doc/$PAQUET/CHANGELOG.md"
 cat > "$RACINE/usr/share/doc/$PAQUET/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Pupitre
@@ -112,7 +137,8 @@ DATE="$(date -R -d "@$(git log -1 --format=%ct 2>/dev/null || date +%s)")"
 cat > "$SORTIE/changelog.Debian" <<EOF
 $PAQUET ($VERSION-$REVISION) unstable; urgency=medium
 
-  * Paquet construit depuis les sources.
+  * $( [ "$VERSION" = "$BASE" ] && echo "Version $BASE : voir /usr/share/doc/$PAQUET/CHANGELOG.md." \
+        || echo "Paquet d'essai construit depuis le commit $(git rev-parse --short=7 HEAD).")
 
  -- $MAINTENEUR  $DATE
 EOF
