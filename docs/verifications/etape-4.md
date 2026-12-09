@@ -121,8 +121,10 @@ suites complètes non relancées.
 Vérification réelle, paquet installé, sur le poste du porteur (mot de passe et serveurs réels : non
 automatisable). Cocher et dater chaque ligne.
 
-- [ ] `sudo -i` : **aucune** marque ROOT pendant la saisie du mot de passe ; la marque ROOT
+- [x] `sudo -i` : **aucune** marque ROOT pendant la saisie du mot de passe ; la marque ROOT
   (étiquette, cadre, titre, annonce Orca) apparaît une fois le shell root ouvert.
+  *2026-12-09, paquet 0.4.0~git20261209.183.5c6d729, après `sudo -k` : pas de décor pendant le
+  mot de passe, décor ROOT une fois le mot de passe accepté. Annonce Orca non vérifiée.*
 - [x] `exit` : retour à l'onglet normal, marque retirée, annonce du retour. *2026-12-09 : décor
   ROOT retiré à l'`exit` (capture du porteur) ; annonce Orca non vérifiée ce jour-là.*
 - [ ] `sudo vim` (ou autre programme sous `sudo`) : marque ROOT tant que le programme tourne,
