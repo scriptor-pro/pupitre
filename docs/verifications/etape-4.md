@@ -90,6 +90,10 @@ Reconstruit le 2026-12-09 à 11 h 39 (code `93cee3d` : correction du flash ROOT 
 qui remplit la fenêtre agrandie) ; mêmes avertissements lintian. Non installé : le porteur
 l'installe lui-même.
 
+Remplacé le même jour à 12 h 12 par `pupitre_0.4.0~git20261209.183.5c6d729-1_amd64.deb`, premier
+paquet numéroté selon `docs/versions.md` (même code, plus le numéro de version) ; `pupitre
+--version` affiche `pupitre 0.4.0~git20261209.183.5c6d729`. Mêmes avertissements lintian.
+
 ### Décor ROOT qui flashe pendant `sudo` — 2026-12-03
 
 Pendant l'essai réel, le porteur a vu le décor ROOT apparaître un instant après `sudo -k` et
