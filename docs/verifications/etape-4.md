@@ -127,8 +127,9 @@ automatisable). Cocher et dater chaque ligne.
   mot de passe, décor ROOT une fois le mot de passe accepté. Annonce Orca non vérifiée.*
 - [x] `exit` : retour à l'onglet normal, marque retirée, annonce du retour. *2026-12-09 : décor
   ROOT retiré à l'`exit` (capture du porteur) ; annonce Orca non vérifiée ce jour-là.*
-- [ ] `sudo vim` (ou autre programme sous `sudo`) : marque ROOT tant que le programme tourne,
+- [x] `sudo vim` (ou autre programme sous `sudo`) : marque ROOT tant que le programme tourne,
   retirée à sa sortie.
+  *2026-12-09 : essayé avec `sudo nano /tmp/essai` : décor ROOT pendant nano, retiré à sa sortie.*
 - [ ] `ssh` vers l'un de ses serveurs : marque SSH avec la cible (étiquette, titre, annonce).
 - [ ] `sudo -i` sur ce serveur : marque ROOT distant (SSH conservé, pas de fausse alerte
   pendant le mot de passe), retirée à `exit`.
