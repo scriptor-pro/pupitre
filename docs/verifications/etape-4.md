@@ -130,9 +130,13 @@ automatisable). Cocher et dater chaque ligne.
 - [x] `sudo vim` (ou autre programme sous `sudo`) : marque ROOT tant que le programme tourne,
   retirée à sa sortie.
   *2026-12-09 : essayé avec `sudo nano /tmp/essai` : décor ROOT pendant nano, retiré à sa sortie.*
-- [ ] `ssh` vers l'un de ses serveurs : marque SSH avec la cible (étiquette, titre, annonce).
-- [ ] `sudo -i` sur ce serveur : marque ROOT distant (SSH conservé, pas de fausse alerte
+- [x] `ssh` vers l'un de ses serveurs : marque SSH avec la cible (étiquette, titre, annonce).
+  *2026-12-09 : connexion ouverte par Ctrl+Maj+O : onglet bleu, `utilisateur@serveur` affiché.
+  Annonce Orca non vérifiée.*
+- [x] `sudo -i` sur ce serveur : marque ROOT distant (SSH conservé, pas de fausse alerte
   pendant le mot de passe), retirée à `exit`.
+  *2026-12-09 : ROOT distant affiché avec SSH conservé, rien pendant le mot de passe ; à
+  l'`exit`, ROOT retiré et onglet resté en SSH.*
 - [x] `sudo -k`, puis `sudo -i` avec un **mot de passe faux**, puis Ctrl+C : aucun flash ROOT
   (correction du 3 décembre). *2026-12-09, paquet 0.4.0~git20261209.183.5c6d729 : aucun décor
   ROOT.*
