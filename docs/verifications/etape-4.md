@@ -133,7 +133,10 @@ automatisable). Cocher et dater chaque ligne.
 - [x] `sudo -k`, puis `sudo -i` avec un **mot de passe faux**, puis Ctrl+C : aucun flash ROOT
   (correction du 3 décembre). *2026-12-09, paquet 0.4.0~git20261209.183.5c6d729 : aucun décor
   ROOT.*
-- [ ] Fenêtre agrandie puis restaurée : le terminal remplit toute la fenêtre, sans bande grise ;
-  `nano` : la dernière ligne (raccourcis) est entière.
+- [x] Fenêtre agrandie puis restaurée : le terminal remplit toute la fenêtre, sans bande grise ;
+  `nano` : la dernière ligne (raccourcis) est entière. *2026-12-09 : trois captures du porteur
+  (étroite, moyenne, agrandie), les deux lignes de raccourcis de nano entières en bas, pas de
+  bande grise. La colonne claire à droite est l'indicateur de position de nano (`set
+  indicator` dans son `.nanorc`), pas Pupitre.*
 - [ ] Au passage : le coût processeur au repos et pendant une sortie abondante reste imperceptible
   (ventilateur, `top`).
