@@ -76,11 +76,13 @@ pub fn detecter(pgid: i32, p: &impl Processus) -> Detection {
         if est_aide_authentification(&comm) {
             continue;
         }
-        if p.uid_reel(pid) == Some(0) {
-            d.root_local = true;
-        }
+        // Un élévateur ne compte jamais comme root : sudo passe lui-même à l'uid réel 0 par
+        // moments (avant même le mot de passe), et son enfant garde son nom jusqu'à l'exec.
+        // Seul ce qu'il lance (shell, éditeur...) fait le root.
         if ELEVATEURS.contains(&comm.as_str()) {
             elevateur = true;
+        } else if p.uid_reel(pid) == Some(0) {
+            d.root_local = true;
         }
         if d.ssh.is_none() && comm == "ssh" {
             if let Some(argv) = p.cmdline(pid) {
@@ -488,11 +490,50 @@ mod tests {
 
     #[test]
     fn pkexec_meme_pid_uid0() {
+        // Avant l'exec de la commande, pkexec garde son nom : pas encore root.
         let mut f = Faux::default();
         f.ajoute(11, 11, 10, 0, "pkexec", &["pkexec", "bash"]);
         let d = detecter(11, &f);
-        assert!(d.root_local);
-        assert!(!d.elevation_en_attente);
+        assert!(!d.root_local);
+        assert!(d.elevation_en_attente);
+        // Après l'exec (même pid), le processus porte le nom de la commande : root.
+        let mut g = Faux::default();
+        g.ajoute(11, 11, 10, 0, "bash", &["bash"]);
+        assert!(detecter(11, &g).root_local);
+    }
+
+    /// Mesuré le 2026-12-03 sur la machine du porteur (sudo de Debian 13) : `sudo` lui-même
+    /// passe à l'uid réel 0 pendant 25 à 200 ms (`sudo -k`, début de `sudo -i`, avant même
+    /// le mot de passe) ; l'enfant qu'il crée avant l'exec garde aussi le nom « sudo ».
+    #[test]
+    fn elevateur_a_uid_reel_0_pas_root() {
+        for nom in ["sudo", "su", "doas", "run0", "pkexec"] {
+            let mut f = Faux::default();
+            f.ajoute(11, 11, 10, 0, nom, &[nom, "-k"]);
+            let d = detecter(11, &f);
+            assert!(!d.root_local, "{nom}");
+            assert!(d.elevation_en_attente, "{nom}");
+        }
+        // Moniteur de sudo (use_pty) et enfant avant exec, tous deux nommés sudo, uid réel 0.
+        let mut f = Faux::default();
+        f.ajoute(11, 11, 10, 0, "sudo", &["sudo", "-i"]);
+        f.ajoute(12, 12, 11, 0, "sudo", &["sudo", "-i"]);
+        f.ajoute(13, 13, 12, 0, "sudo", &["sudo", "-i"]);
+        assert!(!detecter(11, &f).root_local);
+        // Le shell root lancé ensuite : root.
+        f.ajoute(13, 13, 12, 0, "bash", &["bash"]);
+        assert!(detecter(11, &f).root_local);
+    }
+
+    #[test]
+    fn sudo_su_root_par_le_shell() {
+        // `sudo su` : sudo et su ignorés, le shell lancé par su fait le root.
+        let mut f = Faux::default();
+        f.ajoute(11, 11, 10, 0, "sudo", &["sudo", "su"]);
+        f.ajoute(12, 12, 11, 0, "su", &["su"]);
+        assert!(!detecter(11, &f).root_local);
+        f.ajoute(13, 13, 12, 0, "bash", &["bash"]);
+        assert!(detecter(11, &f).root_local);
     }
 
     #[test]
