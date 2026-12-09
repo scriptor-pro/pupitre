@@ -57,8 +57,10 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 **Reste à faire pour clore l'étape 4**
 
 - ✅ Essai sur le poste du porteur : 7 vérifications sur 7 (2026-11-27).
-- ⏳ Examiner la bande vide sous le terminal et la dernière ligne de nano coupée (largeur en
-  colonnes ?).
+- ✅ Bande vide sous le terminal (2026-12-09) : le cadre du terminal ne s'étendait pas en
+  hauteur, le terminal restait à 24 lignes même fenêtre agrandie. Corrigé, test
+  `terminal_remplit_la_page_agrandie`. Dernière ligne de nano coupée : à revérifier chez le
+  porteur (probablement la même cause).
 - ⏳ Relancer les VM (le contrôle de l'indicateur de disposition a changé).
 - ⏳ Relecture finale indépendante (≈ 30 remarques mineures différées), corrections, Orca 27/27 (corriger l'échec 25 : Orca lit « À propos onglet de page », cause probable `966b1fb`).
 - ⏳ `docs/verifications/etape-4.md`, plan coché, `suivi-tokens.md`.

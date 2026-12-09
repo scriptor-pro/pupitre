@@ -168,6 +168,11 @@ mod imp {
             self.terminal.set_hexpand(true);
             self.terminal.set_vexpand(true);
             self.terminal.set_parent(&*self.obj());
+            // Un widget sans gestionnaire de disposition ne reprend pas l'expansion de son
+            // enfant : sans ceci, la boîte de la page lui laisse sa hauteur naturelle
+            // (24 lignes) et une bande vide reste sous le terminal agrandi.
+            self.obj().set_hexpand(true);
+            self.obj().set_vexpand(true);
         }
 
         fn dispose(&self) {

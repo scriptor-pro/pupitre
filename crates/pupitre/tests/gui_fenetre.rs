@@ -83,6 +83,10 @@ fn main() {
     lancer("polices_chasse_fixe_vues", polices_chasse_fixe_vues());
     lancer("curseur_fixe_par_defaut", curseur_fixe_par_defaut(&banc));
     lancer(
+        "terminal_remplit_la_page_agrandie",
+        terminal_remplit_la_page_agrandie(&banc),
+    );
+    lancer(
         "saisie_et_sortie_passent_par_le_fond",
         saisie_et_sortie(&banc),
     );
@@ -303,6 +307,41 @@ fn curseur_fixe_par_defaut(banc: &Banc) -> Resultat {
         Ok(())
     } else {
         Err(format!("mode de clignotement {mode:?}"))
+    }
+}
+
+/// Dans une boîte verticale (la page d'un onglet), le terminal prend toute la hauteur, y
+/// compris quand la fenêtre grandit : pas de bande vide sous la dernière ligne.
+fn terminal_remplit_la_page_agrandie(banc: &Banc) -> Resultat {
+    let (onglet, fenetre) = banc.ouvrir(&theme_sombre());
+    fenetre.set_child(None::<&gtk::Widget>);
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    page.append(onglet.widget());
+    fenetre.set_child(Some(&page));
+    let mut constats = Vec::new();
+    for (l, h) in [(800, 500), (1200, 900)] {
+        fenetre.set_default_size(l, h);
+        let (p, c) = (page.clone(), onglet.widget().clone());
+        attendre(Duration::from_secs(3), || {
+            p.height() >= h - 100 && c.height() == p.height()
+        });
+        let t = onglet.terminal();
+        let cellule = t.char_height() as i32;
+        let reste = page.height() - t.row_count() as i32 * cellule;
+        if onglet.widget().height() != page.height() || reste >= cellule {
+            constats.push(format!(
+                "{l}×{h} : page {} px, cadre {} px, {} lignes de {cellule} px",
+                page.height(),
+                onglet.widget().height(),
+                t.row_count()
+            ));
+        }
+    }
+    fenetre.destroy();
+    if constats.is_empty() {
+        Ok(())
+    } else {
+        Err(constats.join(" ; "))
     }
 }
 
