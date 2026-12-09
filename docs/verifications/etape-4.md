@@ -86,6 +86,32 @@ non élucidée.
 2026-11-27 à 20 h 27 (après les deux corrections de relecture finale ci-dessous ; non installé : le porteur l'installe lui-même). Avertissements lintian
 habituels seulement (pas de page de manuel, changelog initial).
 
+Reconstruit le 2026-12-09 à 11 h 39 (code `93cee3d` : correction du flash ROOT et du terminal
+qui remplit la fenêtre agrandie) ; mêmes avertissements lintian. Non installé : le porteur
+l'installe lui-même.
+
+### Décor ROOT qui flashe pendant `sudo` — 2026-12-03
+
+Pendant l'essai réel, le porteur a vu le décor ROOT apparaître un instant après `sudo -k` et
+pendant la saisie du mot de passe de `sudo -i`. Cause mesurée sur son poste (suivi continu de
+`/proc/<pid>/status`) : `sudo` lui-même passe à l'uid réel 0 pendant 25 à 200 ms (30 `sudo -k`
+sur 30). Correction `264c9fe` : un élévateur (`sudo`, `su`, `doas`, `run0`, `pkexec`) ne compte
+jamais comme root, seul ce qu'il lance. Tests `elevateur_a_uid_reel_0_pas_root`,
+`sudo_su_root_par_le_shell`, `pkexec_meme_pid_uid0` ; `cargo test -p pupitre-fond` : 85 réussis,
+clippy propre. Conception §4.1 mise à jour.
+
+### Terminal qui ne remplit pas la fenêtre agrandie — 2026-12-09
+
+Fenêtre agrandie (ou simplement à sa taille d'ouverture), le terminal prenait toute la largeur
+mais restait à 24 lignes, avec une bande grise vide dessous. Cause : `CadreTerminal`, widget sans
+gestionnaire de disposition, ne reprenait pas l'expansion de son terminal, et la boîte de la page
+lui laissait sa hauteur naturelle. Correction `93cee3d` : le cadre s'étend lui-même. Test
+`terminal_remplit_la_page_agrandie` (`gui_fenetre`, en échec avant la correction : cadre de
+458 px dans une page de 900 px). Vérifié sur l'application réelle sous Xvfb et xfwm4 : 29 lignes
+à l'ouverture (960 × 593), 53 lignes × 191 colonnes une fois agrandie (1920 × 1056), plus de
+bande. `gui_fenetre`, `gui_onglets`, `gui_mode` et tests unitaires de `pupitre` réussis ;
+suites complètes non relancées.
+
 ### À faire chez le porteur
 
 Vérification réelle, paquet installé, sur le poste du porteur (mot de passe et serveurs réels : non
@@ -99,5 +125,9 @@ automatisable). Cocher et dater chaque ligne.
 - [ ] `ssh` vers l'un de ses serveurs : marque SSH avec la cible (étiquette, titre, annonce).
 - [ ] `sudo -i` sur ce serveur : marque ROOT distant (SSH conservé, pas de fausse alerte
   pendant le mot de passe), retirée à `exit`.
+- [ ] `sudo -k`, puis `sudo -i` avec un **mot de passe faux**, puis Ctrl+C : aucun flash ROOT
+  (correction du 3 décembre).
+- [ ] Fenêtre agrandie puis restaurée : le terminal remplit toute la fenêtre, sans bande grise ;
+  `nano` : la dernière ligne (raccourcis) est entière.
 - [ ] Au passage : le coût processeur au repos et pendant une sortie abondante reste imperceptible
   (ventilateur, `top`).

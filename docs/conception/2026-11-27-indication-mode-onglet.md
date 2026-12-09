@@ -76,6 +76,14 @@ dans chaque onglet, avant de taper.
     sudo/su, 100 à 300 ms, au lancement et à la vérification du mot de passe, même faux). Les
     **assistants d'authentification sont donc ignorés** : `unix_chkpwd`, `unix_update`,
     `polkit-agent-helper-1` (liste `AIDES_AUTHENTIFICATION`). *[choix du rédacteur]*
+  - **Mesuré le 2026-12-03** (poste du porteur, Debian 13, en suivant `/proc/<pid>/status` en
+    continu ; la mesure du 27 nov. échantillonnait trop lentement pour le voir) : **`sudo`
+    lui-même** passe à l'uid réel 0 pendant 25 à 200 ms (30 `sudo -k` sur 30 ; aussi au début de
+    `sudo -i`, avant le mot de passe), et l'enfant qu'il crée garde le nom `sudo` jusqu'à son
+    exec. Le porteur voyait le décor ROOT flasher. **Les élévateurs sont donc exclus** : un
+    processus dont le nom (`comm`) est dans `ELEVATEURS` (`sudo`, `su`, `doas`, `run0`,
+    `pkexec`) ne compte jamais comme root ; seul ce qu'il lance (shell, éditeur…) le fait
+    (commit `264c9fe`).
   - Les descendants comptent parce que `sudo` (avec `use_pty`) reste au premier plan du
     terminal de Pupitre et lance le shell root dans un pseudo-terminal à lui.
 - **Coût** : relecture de `/proc` seulement quand le groupe au premier plan change, **ou** tant
@@ -122,7 +130,8 @@ droits et sur quelle machine on tape). *[choix du rédacteur, relecture]*
   ses descendants. **Non détecté** ; lacune documentée dans l'aide. Pas de second mécanisme.
   *[choix du rédacteur]*
 - `pkexec` remplace son propre processus par la commande après authentification (même pid,
-  uid réel 0) : couvert par la règle. `doas` lance un descendant : couvert. À confirmer par la
+  uid réel 0) : couvert par la règle, car après l'exec le processus porte le nom de la commande
+  (avant l'exec, nommé `pkexec`, il est exclu comme tout élévateur). `doas` lance un descendant : couvert. À confirmer par la
   mesure du §4.1 ; un écart devient une lacune documentée, pas un nouveau mécanisme.
 
 ### 4.3 Fenêtre : root distant
