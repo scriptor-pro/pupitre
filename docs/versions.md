@@ -29,6 +29,7 @@ Entre deux versions, `scripts/construire-deb.sh` produit des paquets d'essai num
 - Un arbre avec des modifications non commitées ajoute `.modifie` (et le script prévient).
 - Le numéro est compilé dans les exécutables : `pupitre --version` et « À propos » montrent le
   commit exact. Compilé hors du script (`cargo build`), Pupitre affiche `<version>-dev`.
+- Le journal `CHANGELOG.md` est installé en `/usr/share/doc/pupitre/changelog.gz`.
 
 ## Publier une version
 

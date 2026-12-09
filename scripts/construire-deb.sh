@@ -20,7 +20,7 @@
 #   /usr/bin/pupitre, pupitre-fond, pupitre-askpass   (pupitre cherche les deux autres à côté de lui)
 #   /usr/share/pupitre/fonts, /usr/share/pupitre/shell (cherchés là par le programme installé)
 #   /usr/share/applications, /usr/share/icons/hicolor  (lanceur et icônes)
-#   /usr/share/doc/pupitre                             (copyright, changelog, README)
+#   /usr/share/doc/pupitre                             (copyright, journaux des versions, README)
 # L'aide, la configuration par défaut et l'invite par défaut sont intégrées aux exécutables.
 set -euo pipefail
 
@@ -82,7 +82,8 @@ cp -r assets/icones/hicolor "$RACINE/usr/share/icons/"
 
 # Documentation.
 install -m 0644 README.md "$RACINE/usr/share/doc/$PAQUET/README.md"
-install -m 0644 CHANGELOG.md "$RACINE/usr/share/doc/$PAQUET/CHANGELOG.md"
+# Journal des versions (CHANGELOG.md), sous le nom attendu par Debian.
+gzip -9n -c CHANGELOG.md > "$RACINE/usr/share/doc/$PAQUET/changelog.gz"
 cat > "$RACINE/usr/share/doc/$PAQUET/copyright" <<EOF
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: Pupitre
@@ -137,7 +138,7 @@ DATE="$(date -R -d "@$(git log -1 --format=%ct 2>/dev/null || date +%s)")"
 cat > "$SORTIE/changelog.Debian" <<EOF
 $PAQUET ($VERSION-$REVISION) unstable; urgency=medium
 
-  * $( [ "$VERSION" = "$BASE" ] && echo "Version $BASE : voir /usr/share/doc/$PAQUET/CHANGELOG.md." \
+  * $( [ "$VERSION" = "$BASE" ] && echo "Version $BASE : voir /usr/share/doc/$PAQUET/changelog.gz." \
         || echo "Paquet d'essai construit depuis le commit $(git rev-parse --short=7 HEAD).")
 
  -- $MAINTENEUR  $DATE
