@@ -129,8 +129,9 @@ automatisable). Cocher et dater chaque ligne.
 - [ ] `ssh` vers l'un de ses serveurs : marque SSH avec la cible (étiquette, titre, annonce).
 - [ ] `sudo -i` sur ce serveur : marque ROOT distant (SSH conservé, pas de fausse alerte
   pendant le mot de passe), retirée à `exit`.
-- [ ] `sudo -k`, puis `sudo -i` avec un **mot de passe faux**, puis Ctrl+C : aucun flash ROOT
-  (correction du 3 décembre).
+- [x] `sudo -k`, puis `sudo -i` avec un **mot de passe faux**, puis Ctrl+C : aucun flash ROOT
+  (correction du 3 décembre). *2026-12-09, paquet 0.4.0~git20261209.183.5c6d729 : aucun décor
+  ROOT.*
 - [ ] Fenêtre agrandie puis restaurée : le terminal remplit toute la fenêtre, sans bande grise ;
   `nano` : la dernière ligne (raccourcis) est entière.
 - [ ] Au passage : le coût processeur au repos et pendant une sortie abondante reste imperceptible
