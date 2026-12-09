@@ -123,7 +123,8 @@ automatisable). Cocher et dater chaque ligne.
 
 - [ ] `sudo -i` : **aucune** marque ROOT pendant la saisie du mot de passe ; la marque ROOT
   (étiquette, cadre, titre, annonce Orca) apparaît une fois le shell root ouvert.
-- [ ] `exit` : retour à l'onglet normal, marque retirée, annonce du retour.
+- [x] `exit` : retour à l'onglet normal, marque retirée, annonce du retour. *2026-12-09 : décor
+  ROOT retiré à l'`exit` (capture du porteur) ; annonce Orca non vérifiée ce jour-là.*
 - [ ] `sudo vim` (ou autre programme sous `sudo`) : marque ROOT tant que le programme tourne,
   retirée à sa sortie.
 - [ ] `ssh` vers l'un de ses serveurs : marque SSH avec la cible (étiquette, titre, annonce).
