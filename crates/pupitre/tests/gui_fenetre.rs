@@ -338,11 +338,16 @@ fn terminal_remplit_la_page_agrandie(banc: &Banc) -> Resultat {
         let marges = t.style_context().padding();
         let utile = t.height() - i32::from(marges.top()) - i32::from(marges.bottom());
         let reste = utile - t.row_count() as i32 * cellule;
-        if onglet.widget().height() != page.height() || reste >= cellule {
+        // Le terminal occupe son cadre : pas de bande vide d'une ligne ou plus sous lui
+        // (quelques pixels de bord sont normaux).
+        let bande = onglet.widget().height() - t.height();
+        if onglet.widget().height() != page.height() || bande >= cellule || reste >= cellule {
             constats.push(format!(
-                "{l}×{h} : page {} px, cadre {} px, {} lignes de {cellule} px",
+                "{l}×{h} : page {} px, cadre {} px, terminal {} px ({utile} utiles), {} lignes \
+                 de {cellule} px",
                 page.height(),
                 onglet.widget().height(),
+                t.height(),
                 t.row_count()
             ));
         }
