@@ -580,10 +580,9 @@ impl TableRaccourcis {
         // créer un nouveau (une valeur identique au défaut d'une autre) : on recommence
         // jusqu'à stabilité (chaque tour remet au moins une action à son défaut).
         loop {
-            let n = table.entrees.len();
             let mut groupes: Vec<(Combinaison, Vec<usize>)> = Vec::new();
-            for i in 0..n {
-                let Some(c) = table.entrees[i].2 else {
+            for (i, entree) in table.entrees.iter().enumerate() {
+                let Some(c) = entree.2 else {
                     continue;
                 };
                 match groupes.iter_mut().find(|(g, _)| *g == c) {
