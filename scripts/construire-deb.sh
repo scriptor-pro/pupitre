@@ -101,6 +101,14 @@ License: GPL-3.0-or-later
  On Debian systems, the full text of the GNU General Public License
  version 3 can be found in the file '/usr/share/common-licenses/GPL-3'.
 
+Files: usr/share/pupitre/fonts/LucioleMono-*
+Copyright: 2019 Laurent Bourcellier & Jonathan Perez (Luciole, https://typographies.fr)
+ Luciole Mono, derived from Luciole (https://scriptor-pro.github.io/luciole-mono/)
+License: CC-BY-4.0
+ The Luciole Mono font is licensed under the Creative Commons Attribution 4.0
+ International License. The attribution notice and the full text are in
+ /usr/share/pupitre/fonts/CC-BY-4.0-LucioleMono.txt.
+
 Files: usr/share/pupitre/fonts/B612Mono-*
 Copyright: 2012 The B612 Project Authors (https://github.com/polarsys/b612)
 License: OFL-1.1

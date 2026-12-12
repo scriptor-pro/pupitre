@@ -191,6 +191,7 @@ fn pupitre_polices_liste() {
     assert_eq!(code, 0, "{sortie}");
     let lignes: Vec<&str> = sortie.lines().collect();
     for famille in [
+        "Luciole Mono",
         "B612 Mono",
         "Atkinson Hyperlegible Mono",
         "IBM Plex Mono",

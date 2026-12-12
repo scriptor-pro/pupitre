@@ -66,7 +66,7 @@ const CLE_RACCOURCIS: &str = "raccourcis";
 const CLE_FOND_ANCIEN: &str = "fond-ancien";
 const CLE_CONNEXIONS: &str = "connexions-invalides";
 /// Police embarquée, utilisée si celle demandée est introuvable.
-const POLICE_DE_SECOURS: &str = "B612 Mono";
+const POLICE_DE_SECOURS: &str = "Luciole Mono";
 const TAILLE_DE_SECOURS: i32 = 11;
 
 /// Un onglet : un terminal et son étiquette (titre ou nom choisi, modifiable sur place).

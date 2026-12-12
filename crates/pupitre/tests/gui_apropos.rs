@@ -196,6 +196,12 @@ fn apropos_contenu(p: &Rc<Pupitre>) -> Resultat {
     verifier(t.contains("SIL Open Font License 1.1"), || {
         "licence des polices absente".into()
     })?;
+    // Luciole Mono : sa licence et l'attribution qu'elle exige (CC-BY 4.0).
+    verifier(
+        t.contains("Luciole Mono : Creative Commons Attribution 4.0")
+            && t.contains("Laurent Bourcellier et Jonathan Perez"),
+        || format!("licence et attribution de Luciole Mono absentes de : {t}"),
+    )?;
     fermer_apropos();
     Ok(())
 }

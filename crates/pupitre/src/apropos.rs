@@ -86,7 +86,10 @@ pub fn ouvrir_apropos(parent: &gtk::Window) {
         .map(|p| {
             ta(
                 "apropos-licence-polices",
-                &[("famille", ArgI18n::from(p.famille))],
+                &[
+                    ("famille", ArgI18n::from(p.famille)),
+                    ("licence", ArgI18n::from(t(p.licence_nom))),
+                ],
             )
         })
         .collect();

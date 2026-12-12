@@ -85,7 +85,7 @@ fn config_absente_donne_defauts() -> R {
         "ne recrée pas un fichier existant"
     );
     let c = charger(&chemin).map_err(|e| e.message)?;
-    assert_eq!(c.police, "B612 Mono 11");
+    assert_eq!(c.police, "Luciole Mono 11");
     assert_eq!(c.historique_lignes, 10_000);
     assert_eq!(c, Config::default());
     Ok(())

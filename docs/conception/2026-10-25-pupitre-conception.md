@@ -198,15 +198,19 @@ sauf la lecture OSC 52 qu'il supprime. Les événements extraits sont transmis *
 ## 7. Apparence
 
 ### 7.1 Polices [Décidé]
-- **Embarquées** : B612 Mono, IBM Plex Mono, Nordwand Mono, Ioskeley Mono — toutes sous SIL OFL 1.1
+- **Embarquées** : Luciole Mono (CC-BY 4.0, attribution à Luciole jointe) ; B612 Mono,
+  Atkinson Hyperlegible Mono, IBM Plex Mono, Nordwand Mono, Ioskeley Mono — sous SIL OFL 1.1
   (texte de licence joint). Utiliser les **versions officielles** des dépôts
   (Nordwand : github.com/tywr/Nordwand-Mono).
 - **Polices supplémentaires** [Choix du concepteur] : toute police installée sur le système
   (fontconfig : `~/.local/share/fonts`, paquets `fonts-*`…) est utilisable en donnant son nom dans
   la configuration ; une nouvelle police est prise en compte sans redémarrer Pupitre. La commande
   `pupitre polices` liste les polices à chasse fixe installées. Pupitre ne télécharge jamais de
-  police lui-même. Si la police demandée est introuvable : message clair et repli sur B612 Mono.
-- **Par défaut : B612 Mono**, taille 11 pt [Choix du concepteur pour la taille].
+  police lui-même. Si la police demandée est introuvable : message clair et repli sur la police par défaut.
+- **Par défaut : Luciole Mono**, taille 11 pt [Décidé par le porteur, 2026-12-12 ; B612 Mono
+  jusque-là]. Version à chasse fixe de Luciole (projet du porteur, nom autorisé par les auteurs
+  de Luciole, CTRDV) ; la version embarquée est celle de `dist/` du dépôt luciole-mono
+  (commit 837045d, 2026-12-02).
 - **Secours** : *Symbols Nerd Font Mono* embarquée pour les icônes ; emoji et écritures non latines
   via les polices du système.
 - **Zoom** : Ctrl + / Ctrl − / Ctrl 0, jusqu'à au moins 200 %.

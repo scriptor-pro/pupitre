@@ -4,11 +4,11 @@
 # En cas d'erreur, Pupitre garde la configuration précédente et indique la ligne fautive.
 # Une ligne qui commence par # est un commentaire. Supprimer une ligne = revenir à la valeur par défaut.
 
-# Police et taille du texte, ex. "B612 Mono 11", "Atkinson Hyperlegible Mono 12", "IBM Plex Mono 12", "Iosevka 13".
-# Fournies avec Pupitre : B612 Mono, Atkinson Hyperlegible Mono, IBM Plex Mono, Nordwand Mono et
-# Ioskeley Mono ; `pupitre polices` liste toutes les polices à chasse fixe utilisables.
-# Si la police n'est pas installée, Pupitre revient à B612 Mono (fournie).
-police = "B612 Mono 11"
+# Police et taille du texte, ex. "Luciole Mono 11", "B612 Mono 11", "IBM Plex Mono 12", "Iosevka 13".
+# Fournies avec Pupitre : Luciole Mono, B612 Mono, Atkinson Hyperlegible Mono, IBM Plex Mono,
+# Nordwand Mono et Ioskeley Mono ; `pupitre polices` liste toutes les polices à chasse fixe
+# utilisables. Si la police n'est pas installée, Pupitre revient à Luciole Mono (fournie).
+police = "Luciole Mono 11"
 
 # Thème de couleurs :
 #   "systeme"  suit le réglage clair/sombre du bureau

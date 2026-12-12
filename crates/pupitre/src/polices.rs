@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Polices embarquées (B612 Mono, Atkinson Hyperlegible Mono, IBM Plex Mono, Nordwand Mono,
-//! Ioskeley Mono) : ajoutées à fontconfig pour ce seul processus, sans rien installer chez
+//! Polices embarquées (Luciole Mono, B612 Mono, Atkinson Hyperlegible Mono, IBM Plex Mono,
+//! Nordwand Mono, Ioskeley Mono) : ajoutées à fontconfig pour ce seul processus, sans rien installer chez
 //! l'utilisateur. Liste des familles à chasse fixe (`pupitre polices`) et relecture de
 //! fontconfig quand une police est installée pendant que Pupitre tourne.
 
@@ -46,50 +46,72 @@ extern "C" {
 }
 
 /// Une police fournie avec Pupitre : famille, début du nom des fichiers
-/// (`<fichiers>-Regular.ttf`, `-Bold`, `-Italic`, `-BoldItalic`) et fichier de licence.
+/// (`<fichiers>-Regular.ttf`, `-Bold`, `-Italic`, `-BoldItalic`), fichier de licence et clé
+/// du texte qui nomme la licence (et l'attribution qu'elle exige) dans « À propos ».
 pub struct PoliceEmbarquee {
     pub famille: &'static str,
     pub fichiers: &'static str,
     pub licence: &'static str,
+    pub licence_nom: &'static str,
 }
 
+/// Licence SIL Open Font License 1.1.
+const OFL: &str = "apropos-licence-ofl";
+
+/// La première est la police par défaut (`Config::default`) et la police de secours.
 pub const POLICES_EMBARQUEES: &[PoliceEmbarquee] = &[
+    PoliceEmbarquee {
+        famille: "Luciole Mono",
+        fichiers: "LucioleMono",
+        licence: "CC-BY-4.0-LucioleMono.txt",
+        licence_nom: "apropos-licence-luciole",
+    },
     PoliceEmbarquee {
         famille: "B612 Mono",
         fichiers: "B612Mono",
         licence: "OFL-B612.txt",
+        licence_nom: OFL,
     },
     PoliceEmbarquee {
         famille: "Atkinson Hyperlegible Mono",
         fichiers: "AtkinsonHyperlegibleMono",
         licence: "OFL-AtkinsonHyperlegibleMono.txt",
+        licence_nom: OFL,
     },
     PoliceEmbarquee {
         famille: "IBM Plex Mono",
         fichiers: "IBMPlexMono",
         licence: "OFL-IBMPlexMono.txt",
+        licence_nom: OFL,
     },
     PoliceEmbarquee {
         famille: "Nordwand Mono",
         fichiers: "NordwandMono",
         licence: "OFL-NordwandMono.txt",
+        licence_nom: OFL,
     },
     PoliceEmbarquee {
         famille: "Ioskeley Mono",
         fichiers: "IoskeleyMono",
         licence: "OFL-IoskeleyMono.txt",
+        licence_nom: OFL,
     },
 ];
 
 /// Dossier des polices embarquées : `$PUPITRE_ASSETS/fonts`, sinon
-/// `/usr/share/pupitre/fonts` (paquet installé), sinon `assets/fonts` des sources.
+/// `/usr/share/pupitre/fonts` (paquet installé), sinon `assets/fonts` des sources. Un binaire
+/// de développement (build de débogage) prend ses sources avant le paquet installé : un
+/// paquet plus ancien n'a pas forcément les mêmes polices (Luciole Mono, ajoutée le
+/// 2026-12-12, manquait aux tests).
 pub fn dossier_polices() -> Option<PathBuf> {
+    let sources = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
     let candidats = [
         std::env::var_os("PUPITRE_ASSETS")
             .filter(|v| !v.is_empty())
             .map(|v| PathBuf::from(v).join("fonts")),
+        cfg!(debug_assertions).then(|| sources.clone()),
         Some(PathBuf::from("/usr/share/pupitre/fonts")),
-        Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts")),
+        Some(sources),
     ];
     candidats.into_iter().flatten().find(|d| d.is_dir())
 }
@@ -266,6 +288,7 @@ mod tests {
         assert_eq!(
             familles,
             [
+                "Luciole Mono",
                 "B612 Mono",
                 "Atkinson Hyperlegible Mono",
                 "IBM Plex Mono",
@@ -280,9 +303,16 @@ mod tests {
             }
             let l = d.join(p.licence);
             let texte = std::fs::read_to_string(&l).unwrap();
+            let attendu = match p.licence_nom {
+                "apropos-licence-ofl" => "SIL OPEN FONT LICENSE Version 1.1",
+                "apropos-licence-luciole" => {
+                    "Creative Commons Attribution 4.0 International Public License"
+                }
+                autre => panic!("licence inconnue : {autre}"),
+            };
             assert!(
-                texte.contains("SIL OPEN FONT LICENSE Version 1.1"),
-                "{} n'est pas la licence OFL 1.1",
+                texte.contains(attendu),
+                "{} n'est pas la licence attendue ({attendu})",
                 l.display()
             );
         }
@@ -312,8 +342,16 @@ mod tests {
     #[test]
     fn dossier_des_sources_trouve() {
         let d = dossier_polices().unwrap();
-        assert!(d.join("B612Mono-Regular.ttf").is_file());
-        assert!(d.join("AtkinsonHyperlegibleMono-Regular.ttf").is_file());
+        // Build de débogage : les sources, même si un paquet (peut-être plus ancien) est
+        // installé.
+        assert_eq!(
+            d.canonicalize().unwrap(),
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../assets/fonts")
+                .canonicalize()
+                .unwrap()
+        );
+        assert!(d.join("LucioleMono-Regular.ttf").is_file());
         assert!(enregistrer_polices_embarquees(&d));
     }
 }

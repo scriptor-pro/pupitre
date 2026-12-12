@@ -226,7 +226,7 @@ pub struct ShellDeclare {
 impl Default for Config {
     fn default() -> Self {
         Config {
-            police: "B612 Mono 11".into(),
+            police: "Luciole Mono 11".into(),
             theme: ThemeChoix::Systeme,
             curseur_clignote: false,
             historique_lignes: 10_000,

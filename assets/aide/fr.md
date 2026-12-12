@@ -487,7 +487,7 @@ un message avec le chemin complet du fichier, à ouvrir vous-même.
 
 | Réglage | Par défaut | Valeurs |
 |---|---|---|
-| `police` | `"B612 Mono 11"` | nom de police et taille, ex. `"Iosevka 13"` |
+| `police` | `"Luciole Mono 11"` | nom de police et taille, ex. `"Iosevka 13"` |
 | `theme` | `"systeme"` | `"systeme"`, `"sombre"`, `"clair"`, `"contraste-sombre"`, `"contraste-clair"`, ou chemin d'un fichier de thème |
 | `curseur_clignote` | `false` | `true` ou `false` |
 | `historique_lignes` | `10000` | de 0 à 1 000 000 |
@@ -565,7 +565,10 @@ appliqué. `pupitre check --theme CHEMIN` fait la même vérification sans ouvri
 
 ## 13. Polices
 
-- Par défaut : **B612 Mono**, 11 points, fournie avec Pupitre.
+- Par défaut : **Luciole Mono**, 11 points, fournie avec Pupitre. C'est une version à chasse
+  fixe de Luciole, police dessinée pour les personnes malvoyantes par Laurent Bourcellier et
+  Jonathan Perez ; licence Creative Commons Attribution 4.0.
+- Aussi fournie : **B612 Mono** (`police = "B612 Mono 11"`), l'ancienne police par défaut.
 - Aussi fournie : **Atkinson Hyperlegible Mono**, dessinée pour les personnes malvoyantes :
   `police = "Atkinson Hyperlegible Mono 12"`.
 - Également fournies : **IBM Plex Mono** (`police = "IBM Plex Mono 12"`), **Nordwand Mono**
@@ -576,7 +579,7 @@ appliqué. `pupitre check --theme CHEMIN` fait la même vérification sans ouvri
 - Toute police à chasse fixe installée sur votre système peut servir : indiquez son nom et sa
   taille dans `police`, par exemple `police = "Iosevka 13"`. Une police installée pendant que
   Pupitre est ouvert est prise en compte sans redémarrer.
-- Si la police demandée est introuvable : « Police « … » introuvable : B612 Mono utilisée. »
+- Si la police demandée est introuvable : « Police « … » introuvable : Luciole Mono utilisée. »
 - Pupitre ne télécharge jamais de police.
 
 ## 14. Commandes en ligne de commande

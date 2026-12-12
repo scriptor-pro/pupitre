@@ -273,7 +273,7 @@ fn police(f: &FenetrePupitre, config: &Path) -> Resultat {
         format!("pas de message : {:?}", f.messages())
     })?;
     let famille = famille_effective(f);
-    verifier(famille == "B612 Mono", || {
+    verifier(famille == "Luciole Mono", || {
         format!("famille effective « {famille} »")
     })?;
     let taille = f.onglets()[0]
@@ -310,7 +310,7 @@ fn chemin_police_libre() -> std::path::PathBuf {
 }
 
 /// Une police installée pendant que Pupitre tourne est prise au rechargement : fontconfig est
-/// relu une fois, sans repli sur B612 Mono et sans redémarrer.
+/// relu une fois, sans repli sur Luciole Mono et sans redémarrer.
 fn nouvelle_police(
     f: &FenetrePupitre,
     config: &Path,
@@ -324,7 +324,7 @@ fn nouvelle_police(
     })
     .ok_or("police absente non signalée avant l'installation")?;
     let famille = famille_effective(f);
-    verifier(famille == "B612 Mono", || {
+    verifier(famille == "Luciole Mono", || {
         format!("pas de repli : famille « {famille} »")
     })?;
     // Installation, puis rechargement de la configuration : la police est prise, sans repli.

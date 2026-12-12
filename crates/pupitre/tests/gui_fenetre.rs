@@ -41,7 +41,7 @@ fn main() {
     compiler(&racine);
 
     // Dossier personnel vide : seules les polices du système et celles embarquées par
-    // Pupitre sont visibles (la B612 Mono de l'utilisateur ne doit pas fausser le test).
+    // Pupitre sont visibles (une Luciole Mono installée par l'utilisateur ne doit pas fausser le test).
     let perso = tempfile::tempdir().unwrap();
     for (var, sous) in [
         ("HOME", ""),
@@ -75,7 +75,10 @@ fn main() {
         }
     };
     let banc = Banc::nouveau(&racine);
-    lancer("police_b612_utilisee", police_b612_utilisee(&banc));
+    lancer(
+        "police_par_defaut_luciole_utilisee",
+        police_par_defaut_utilisee(&banc),
+    );
     lancer(
         "police_atkinson_embarquee",
         police_atkinson_embarquee(&banc),
@@ -235,7 +238,8 @@ fn texte(t: &vte4::Terminal) -> String {
         .unwrap_or_default()
 }
 
-fn police_b612_utilisee(banc: &Banc) -> Resultat {
+/// La police par défaut, Luciole Mono (embarquée), est celle que Pango charge.
+fn police_par_defaut_utilisee(banc: &Banc) -> Resultat {
     let (onglet, fenetre) = banc.ouvrir(&theme_sombre());
     let t = onglet.terminal();
     let demandee = t.font().ok_or("aucune police réglée")?;
@@ -249,7 +253,7 @@ fn police_b612_utilisee(banc: &Banc) -> Resultat {
         .map(|f| f.to_string())
         .unwrap_or_default();
     fenetre.destroy();
-    if famille == "B612 Mono" {
+    if famille == "Luciole Mono" {
         Ok(())
     } else {
         Err(format!("police effective « {famille} »"))
@@ -275,10 +279,11 @@ fn police_atkinson_embarquee(banc: &Banc) -> Resultat {
     }
 }
 
-/// Les familles à chasse fixe vues par Pango : triées, sans doublon, avec les cinq embarquées.
+/// Les familles à chasse fixe vues par Pango : triées, sans doublon, avec les six embarquées.
 fn polices_chasse_fixe_vues() -> Resultat {
     let familles = polices_chasse_fixe();
     for voulue in [
+        "Luciole Mono",
         "B612 Mono",
         "Atkinson Hyperlegible Mono",
         "IBM Plex Mono",
@@ -327,7 +332,12 @@ fn terminal_remplit_la_page_agrandie(banc: &Banc) -> Resultat {
         });
         let t = onglet.terminal();
         let cellule = t.char_height() as i32;
-        let reste = page.height() - t.row_count() as i32 * cellule;
+        // Hauteur utile du terminal : sans ses marges CSS (VTE ne place les lignes qu'à
+        // l'intérieur) ; le reste doit faire moins d'une ligne.
+        #[allow(deprecated)]
+        let marges = t.style_context().padding();
+        let utile = t.height() - i32::from(marges.top()) - i32::from(marges.bottom());
+        let reste = utile - t.row_count() as i32 * cellule;
         if onglet.widget().height() != page.height() || reste >= cellule {
             constats.push(format!(
                 "{l}×{h} : page {} px, cadre {} px, {} lignes de {cellule} px",
@@ -461,7 +471,10 @@ fn texte_attenue_lisible(banc: &Banc) -> Resultat {
         let t = onglet.terminal().clone();
         // Ligne 0 : couleur du texte ; ligne 1 + i : couleur i de la palette.
         let mut lignes: Vec<(String, Rgb)> = vec![("texte".into(), theme.texte)];
-        let mut flux = b"\x1b[2J\x1b[H\x1b[?25l\x1b[2m\xe2\x96\x88\xe2\x96\x88\xe2\x96\x88\xe2\x96\x88 texte\x1b[0m\r\n".to_vec();
+        // `ESC[2J` pousse l'écran dans l'historique : `ESC[3J` le vide, sinon une fenêtre
+        // agrandie après l'affichage (compositeur Wayland) en fait redescendre une ligne et
+        // décale tout le dessin.
+        let mut flux = b"\x1b[2J\x1b[3J\x1b[H\x1b[?25l\x1b[2m\xe2\x96\x88\xe2\x96\x88\xe2\x96\x88\xe2\x96\x88 texte\x1b[0m\r\n".to_vec();
         for (i, &c) in theme.palette.iter().enumerate() {
             let sgr = if i < 8 { 30 + i } else { 90 + i - 8 };
             lignes.push((format!("couleur {i}"), c));

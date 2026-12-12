@@ -76,5 +76,8 @@ Wayland, Orca et des machines virtuelles (`scripts/`). La conception et les plan
 
 ## Licence
 
-GPL-3.0 ou ultérieure (voir `LICENSE`). Les polices embarquées, B612 Mono et Atkinson Hyperlegible
-Mono, sont sous licence SIL Open Font License 1.1 (`assets/fonts/OFL-*.txt`).
+GPL-3.0 ou ultérieure (voir `LICENSE`). Polices embarquées : Luciole Mono (police par défaut,
+dérivée de Luciole de Laurent Bourcellier et Jonathan Perez) est sous licence Creative Commons
+Attribution 4.0 (`assets/fonts/CC-BY-4.0-LucioleMono.txt`) ; B612 Mono, Atkinson Hyperlegible
+Mono, IBM Plex Mono, Nordwand Mono et Ioskeley Mono sont sous licence SIL Open Font License 1.1
+(`assets/fonts/OFL-*.txt`).
