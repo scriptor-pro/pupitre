@@ -103,7 +103,7 @@ License: GPL-3.0-or-later
 
 Files: usr/share/pupitre/fonts/LucioleMono-*
 Copyright: 2019 Laurent Bourcellier & Jonathan Perez (Luciole, https://typographies.fr)
- Luciole Mono, derived from Luciole (https://scriptor-pro.github.io/luciole-mono/)
+ 2026 Baudouin Van Humbeeck (Luciole Mono, https://scriptor-pro.github.io/luciole-mono/)
 License: CC-BY-4.0
  The Luciole Mono font is licensed under the Creative Commons Attribution 4.0
  International License. The attribution notice and the full text are in
