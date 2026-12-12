@@ -192,7 +192,7 @@ dependencies = [
 
 [[package]]
 name = "pupitre-i18n"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
@@ -200,7 +200,7 @@ dependencies = [
 
 [[package]]
 name = "pupitre-proto"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "postcard",
  "pupitre-i18n",
