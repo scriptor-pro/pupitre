@@ -249,7 +249,10 @@ impl Onglet {
         let suivre = ssh.is_some();
         self.terminal.suivre_calme(suivre);
         *self.ssh.borrow_mut() = ssh;
-        if self.reprise.get() == RepriseMode::AttendMode {
+        // Un mode reçu avant le rejeu (changement diffusé avant le traitement de l'`Attach`)
+        // ne termine pas l'attente : seul celui qui suit le rejeu le fait. Sinon la reprise
+        // finirait avant que l'historique soit lu, et sa dernière invite serait annoncée.
+        if self.reprise.get() == RepriseMode::AttendMode && !self.attend_relecture.get() {
             self.reprise.set(RepriseMode::AttendLecture);
         }
         self.relire_mode();
