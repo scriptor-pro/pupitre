@@ -910,7 +910,7 @@ def v25_a_propos(s):
     exiger(s.attendre(r"propos de Pupitre", 6), "« À propos de Pupitre » n'est pas annoncé")
     # La version est un texte de la fenêtre (Orca ne la dit que si on s'y déplace) : on la
     # cherche dans l'arbre AT-SPI, comme le ferait la revue d'Orca.
-    exiger(s.texte_visible(r"^\d+\.\d+\.\d+"), "la version n'est pas dans la fenêtre À propos")
+    exiger(s.texte_visible(r"^Version \d+\.\d+\.\d+"), "la version n'est pas dans la fenêtre À propos")
     s.calme()
     s.touches("Escape")
     s.calme(1.5, 8)
