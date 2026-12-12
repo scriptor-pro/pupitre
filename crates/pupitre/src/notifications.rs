@@ -107,14 +107,92 @@ pub fn id_bulle(session: SessionId) -> String {
     format!("onglet-{session}")
 }
 
+/// Délai accordé à chaque question posée au bus pour savoir si le démon de notifications
+/// interprète le balisage (une seule fois, à la première bulle).
+const DELAI_DEMON_MS: i32 = 500;
+
+/// Corps tel qu'envoyé au démon : échappé (`&lt;`…) s'il interprète le balisage, sinon tel
+/// quel. Le texte vient souvent d'un programme (OSC 9/777, y compris d'un serveur distant) :
+/// il ne doit pas pouvoir mettre en forme la bulle ni y glisser un lien cliquable.
+pub fn corps_pour_demon(corps: &str, balisage: bool) -> String {
+    if balisage {
+        gtk::glib::markup_escape_text(corps).to_string()
+    } else {
+        corps.to_string()
+    }
+}
+
+/// GIO passe par le portail (bac à sable, ou `GIO_USE_PORTALS=1`) : corps en texte brut.
+fn portail_utilise() -> bool {
+    std::env::var_os("GIO_USE_PORTALS").is_some_and(|v| v == "1")
+        || std::path::Path::new("/.flatpak-info").exists()
+        || std::env::var_os("SNAP").is_some()
+}
+
+/// Le démon qui recevra les bulles de GIO interprète-t-il le balisage du corps ? Vrai
+/// seulement si GIO lui parle directement (ni portail, ni `org.gtk.Notifications` de GNOME
+/// Shell, qui reçoit du texte brut) et qu'il annonce `body-markup` (xfce4-notifyd, par
+/// exemple). Le titre est du texte brut pour tous (spécification ; vérifié avec
+/// xfce4-notifyd 0.9.7) : il n'est jamais échappé. Faux en cas d'erreur.
+pub fn demon_interprete_le_balisage(bus: &gio::DBusConnection) -> bool {
+    if portail_utilise() {
+        return false;
+    }
+    let appel = |dest: &str, chemin: &str, iface: &str, methode: &str, args, retour: &str| {
+        bus.call_sync(
+            Some(dest),
+            chemin,
+            iface,
+            methode,
+            args,
+            Some(gtk::glib::VariantTy::new(retour).ok()?),
+            gio::DBusCallFlags::NONE,
+            DELAI_DEMON_MS,
+            gio::Cancellable::NONE,
+        )
+        .ok()
+    };
+    let nom_gtk = ("org.gtk.Notifications",).to_variant();
+    let gtk_present = appel(
+        "org.freedesktop.DBus",
+        "/org/freedesktop/DBus",
+        "org.freedesktop.DBus",
+        "NameHasOwner",
+        Some(&nom_gtk),
+        "(b)",
+    )
+    .and_then(|v| v.get::<(bool,)>());
+    if gtk_present != Some((false,)) {
+        return false;
+    }
+    appel(
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+        "GetCapabilities",
+        None,
+        "(as)",
+    )
+    .and_then(|v| v.get::<(Vec<String>,)>())
+    .is_some_and(|(c,)| c.iter().any(|x| x == "body-markup"))
+}
+
 /// Envoi réel : notification GIO, avec pour action par défaut `app.montrer-onglet` (le clic
-/// sur la bulle montre la fenêtre et l'onglet).
+/// sur la bulle montre la fenêtre et l'onglet). Le corps est échappé si le démon interprète
+/// le balisage (question posée à la première bulle, puis gardée).
 pub fn envoi_reel(app: &gtk::Application) -> EnvoiBulle {
     let app = app.downgrade();
+    let balisage: std::cell::Cell<Option<bool>> = std::cell::Cell::new(None);
     Rc::new(move |b: &Bulle| {
         let Some(app) = app.upgrade() else { return };
+        let avec_balisage = balisage.get().unwrap_or_else(|| {
+            let v = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE)
+                .is_ok_and(|bus| demon_interprete_le_balisage(&bus));
+            balisage.set(Some(v));
+            v
+        });
         let n = gio::Notification::new(&b.titre);
-        n.set_body(Some(&b.corps));
+        n.set_body(Some(&corps_pour_demon(&b.corps, avec_balisage)));
         n.set_icon(&gio::ThemedIcon::new(ICONE));
         n.set_priority(gio::NotificationPriority::Normal);
         n.set_default_action_and_target_value("app.montrer-onglet", Some(&b.session.to_variant()));
@@ -125,6 +203,19 @@ pub fn envoi_reel(app: &gtk::Application) -> EnvoiBulle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn corps_echappe_si_balisage() {
+        assert_eq!(
+            corps_pour_demon("a <b>x</b> & \"c\"", true),
+            "a &lt;b&gt;x&lt;/b&gt; &amp; &quot;c&quot;"
+        );
+        assert_eq!(corps_pour_demon("a <b>x</b> & c", false), "a <b>x</b> & c");
+        assert_eq!(
+            corps_pour_demon("Commande terminée", true),
+            "Commande terminée"
+        );
+    }
 
     #[test]
     fn bulle_permise_intervalle() {

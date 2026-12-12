@@ -312,6 +312,14 @@ Tout est **silencieux par défaut** ; chaque case est réglable.
 
 Bulles via les notifications de GIO (locales). Respect du mode « Ne pas déranger ».
 
+**Balisage** [2026-12-12] : GIO transmet titre et corps sans échappement, et certains démons
+(xfce4-notifyd : `body-markup`, `body-hyperlinks`) interprètent le corps. Le texte d'un
+programme (OSC 9/777, y compris d'un serveur distant) pourrait mettre en forme la bulle ou y
+glisser un lien cliquable. Le corps est donc échappé quand le démon interprète le balisage
+(GIO lui parle directement : ni portail, ni `org.gtk.Notifications` ; `GetCapabilities`
+demandé une fois, à la première bulle), laissé tel quel sinon. Le titre, texte brut pour le
+démon (vérifié avec xfce4-notifyd 0.9.7), ne l'est jamais.
+
 ## 10. SSH et secrets [Décidé]
 
 - **OpenSSH** est utilisé tel quel (aucun client réécrit). Ouvrir une connexion = nouvel onglet

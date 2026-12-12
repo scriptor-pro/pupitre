@@ -64,6 +64,10 @@ fn main() {
     ex.lancer("bulle_seulement_hors_premier_plan", bulle_hors_premier_plan);
     ex.lancer("bulle_desactivee_et_onglet_desactive", reglages_coupes);
     ex.lancer("montrer_onglet_action", montrer_onglet);
+    ex.lancer(
+        "corps_echappe_seulement_si_le_demon_interprete_le_balisage",
+        balisage_du_demon,
+    );
     ex.conclure();
 }
 
@@ -592,4 +596,136 @@ fn montrer_onglet() -> Resultat {
     patienter(Duration::from_millis(200));
     b.fermer();
     verifier(ok, || "l'action n'a pas montré l'onglet".into())
+}
+
+/// Faux démon de notifications (org.freedesktop.Notifications) sur sa propre connexion au bus
+/// privé des tests, dans un fil à part : il annonce `body-markup` ou non, et garde le titre et
+/// le corps de chaque `Notify` reçu.
+struct FauxDemon {
+    balisage: Arc<Mutex<bool>>,
+    recus: Arc<Mutex<Vec<(String, String)>>>,
+}
+
+impl FauxDemon {
+    fn demarrer() -> FauxDemon {
+        let balisage = Arc::new(Mutex::new(true));
+        let recus = Arc::new(Mutex::new(Vec::new()));
+        let (b, r) = (balisage.clone(), recus.clone());
+        let (pret_tx, pret_rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let ctx = glib::MainContext::new();
+            let _g = ctx.acquire().unwrap();
+            ctx.with_thread_default(|| {
+                let adresse = gtk::gio::dbus_address_get_for_bus_sync(
+                    gtk::gio::BusType::Session,
+                    gtk::gio::Cancellable::NONE,
+                )
+                .unwrap();
+                let bus = gtk::gio::DBusConnection::for_address_sync(
+                    &adresse,
+                    gtk::gio::DBusConnectionFlags::AUTHENTICATION_CLIENT
+                        | gtk::gio::DBusConnectionFlags::MESSAGE_BUS_CONNECTION,
+                    None,
+                    gtk::gio::Cancellable::NONE,
+                )
+                .unwrap();
+                let xml = r#"<node><interface name="org.freedesktop.Notifications">
+<method name="GetCapabilities"><arg type="as" direction="out"/></method>
+<method name="Notify"><arg type="s"/><arg type="u"/><arg type="s"/><arg type="s"/><arg type="s"/>
+<arg type="as"/><arg type="a{sv}"/><arg type="i"/><arg type="u" direction="out"/></method>
+<method name="CloseNotification"><arg type="u"/></method>
+<method name="GetServerInformation"><arg type="s" direction="out"/><arg type="s" direction="out"/>
+<arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+</interface></node>"#;
+                let info = gtk::gio::DBusNodeInfo::for_xml(xml).unwrap();
+                let iface = info
+                    .lookup_interface("org.freedesktop.Notifications")
+                    .unwrap();
+                bus.register_object("/org/freedesktop/Notifications", &iface)
+                    .method_call(move |_, _, _, _, methode, params, inv| match methode {
+                        "GetCapabilities" => {
+                            let mut c = vec!["body".to_string(), "actions".to_string()];
+                            if *b.lock().unwrap() {
+                                c.push("body-markup".into());
+                            }
+                            inv.return_value(Some(&(c,).to_variant()));
+                        }
+                        "GetServerInformation" => {
+                            inv.return_value(Some(&("faux", "essai", "1", "1.2").to_variant()))
+                        }
+                        "Notify" => {
+                            let titre = params.child_value(3).get::<String>().unwrap_or_default();
+                            let corps = params.child_value(4).get::<String>().unwrap_or_default();
+                            r.lock().unwrap().push((titre, corps));
+                            inv.return_value(Some(&(1u32,).to_variant()));
+                        }
+                        _ => inv.return_value(None),
+                    })
+                    .build()
+                    .unwrap();
+                let tx = pret_tx.clone();
+                let _nom = gtk::gio::bus_own_name_on_connection(
+                    &bus,
+                    "org.freedesktop.Notifications",
+                    gtk::gio::BusNameOwnerFlags::NONE,
+                    move |_, _| {
+                        let _ = tx.send(());
+                    },
+                    |_, _| {},
+                );
+                let boucle = glib::MainLoop::new(Some(&ctx), false);
+                boucle.run();
+            })
+            .unwrap();
+        });
+        pret_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        FauxDemon { balisage, recus }
+    }
+
+    fn attendre_corps(&self, n: usize) -> Option<(String, String)> {
+        let limite = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < limite {
+            if let Some(x) = self.recus.lock().unwrap().get(n) {
+                return Some(x.clone());
+            }
+            patienter(Duration::from_millis(50));
+        }
+        None
+    }
+}
+
+/// Le corps d'une bulle (texte venu d'un programme, OSC 9/777) n'est jamais interprété comme
+/// du balisage : échappé quand le démon l'interprète (xfce4-notifyd), laissé tel quel sinon
+/// (il serait affiché « &lt; »). Le titre, texte brut pour le démon, n'est jamais échappé.
+fn balisage_du_demon() -> Resultat {
+    let demon = FauxDemon::demarrer();
+    let app = gtk::Application::builder()
+        .application_id("fr.pupitre.TestBalisage")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(gtk::gio::Cancellable::NONE)
+        .map_err(|e| e.to_string())?;
+    let bulle = Bulle {
+        id: "onglet-1".into(),
+        session: 1,
+        titre: "Titre <i>t</i>".into(),
+        corps: "a <b>gras</b> & <a href=\"https://exemple.invalid\">lien</a>".into(),
+    };
+    pupitre::notifications::envoi_reel(&app)(&bulle);
+    let (titre, corps) = demon.attendre_corps(0).ok_or("aucune bulle reçue")?;
+    verifier(titre == "Titre <i>t</i>", || {
+        format!("titre modifié : {titre:?}")
+    })?;
+    verifier(
+        corps
+            == "a &lt;b&gt;gras&lt;/b&gt; &amp; &lt;a href=&quot;https://exemple.invalid&quot;&gt;lien&lt;/a&gt;",
+        || format!("corps non échappé pour un démon qui interprète le balisage : {corps:?}"),
+    )?;
+    // Démon sans balisage : le corps part tel quel.
+    *demon.balisage.lock().unwrap() = false;
+    pupitre::notifications::envoi_reel(&app)(&bulle);
+    let (_, corps) = demon.attendre_corps(1).ok_or("seconde bulle non reçue")?;
+    verifier(corps == bulle.corps, || {
+        format!("corps modifié pour un démon sans balisage : {corps:?}")
+    })
 }
