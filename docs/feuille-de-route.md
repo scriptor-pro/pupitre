@@ -51,7 +51,7 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 | 7 | « À propos », `pupitre -v`, bouton « + » (nouvel onglet) | ✅ |
 | 8 | Fenêtre de réglages (écrit `pupitre.toml` en gardant ses commentaires) | ✅ |
 | 9 | Restes de l'étape 3 : M7 (recherche des shells hors du fil GTK), N4 (double Entrée) | ✅ |
-| 10 | Orca 26/27 (échec connu : 25, À propos), isolement, VM Sway / GNOME / KDE | ✅ |
+| 10 | Orca 27/27 (2026-12-12), isolement, VM Sway / GNOME / KDE | ✅ |
 | 11 | Vérification de fin d'étape | 🔶 |
 
 **Reste à faire pour clore l'étape 4**
