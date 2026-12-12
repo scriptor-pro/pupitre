@@ -209,8 +209,8 @@ sauf la lecture OSC 52 qu'il supprime. Les événements extraits sont transmis *
   police lui-même. Si la police demandée est introuvable : message clair et repli sur la police par défaut.
 - **Par défaut : Luciole Mono**, taille 11 pt [Décidé par le porteur, 2026-12-12 ; B612 Mono
   jusque-là]. Version à chasse fixe de Luciole (projet du porteur, nom autorisé par les auteurs
-  de Luciole, CTRDV) ; la version embarquée est celle de `dist/` du dépôt luciole-mono
-  (commit 837045d, 2026-12-02).
+  de Luciole, CTRDV) ; la version embarquée est la 1.0.0 (polices « Version 1.000 », release `v1.0.0`
+  du dépôt luciole-mono, commit c1baa4a, 2026-12-12).
 - **Secours** : *Symbols Nerd Font Mono* embarquée pour les icônes ; emoji et écritures non latines
   via les polices du système.
 - **Zoom** : Ctrl + / Ctrl − / Ctrl 0, jusqu'à au moins 200 %.
