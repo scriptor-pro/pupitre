@@ -107,6 +107,12 @@ dans chaque onglet, avant de taper.
   `-p`, `-l`, `-i`, `-o`, `-J`, `-F`, etc.). `ssh -G` applique `~/.ssh/config` (Include, Match)
   sans se connecter. Mis en cache par pid ; délai maximal 2 s, en cas d'échec on retombe sur
   l'analyse directe de la ligne (`-l`, `user@hôte`).
+  **Options de journal retirées** (relecture finale de l'étape 4, 2026-12-12) : `-v`, `-y` et
+  `-E fichier` agissent avant que `-G` fasse renoncer à la connexion ; un `-E ~/ssh.log` de
+  l'utilisateur recevait les lignes du `ssh -G`. Elles sont retirées et `-q` est ajouté
+  (`mode::argv_pour_ssh_g`). Effets connus, acceptés : un `Match exec "…"` de
+  `~/.ssh/config` est évalué une seconde fois, et `CanonicalizeHostname yes` fait une requête
+  DNS de plus ; le `ssh` de l'utilisateur fait déjà les mêmes.
 - Les connexions du gestionnaire de connexions de Pupitre lancent elles aussi `ssh` dans la
   session (`argv_ssh`, `crates/config/src/connexions.rs`) : même chemin, rien à part.
 - Affichage : **alias tel que tapé** (`serveur-web`), utilisateur résolu (`deploy`).

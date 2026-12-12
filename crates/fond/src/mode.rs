@@ -138,6 +138,59 @@ pub fn alias_interactif(argv: &[String]) -> Option<String> {
     hote.cloned()
 }
 
+/// Options de `ssh` qui écrivent un journal dès le démarrage, avant que `-G` ne fasse
+/// renoncer à la connexion : `-v` (débogage), `-y` (syslog), `-E fichier` (journal).
+const OPTIONS_JOURNAL: &str = "vy";
+
+/// Arguments du `ssh -G` lancé par le fond, tirés de l'argv (sans `ssh`) du `ssh` de
+/// l'utilisateur : `-v`, `-y` et `-E fichier` retirés, `-q` ajouté. Sinon, le `-E ~/ssh.log`
+/// de l'utilisateur recevrait aussi les lignes de ce second `ssh` (un fichier de
+/// l'utilisateur modifié sans son action). Le serveur et ce qui suit `--` sont recopiés.
+pub fn argv_pour_ssh_g(argv: &[String]) -> Vec<String> {
+    let mut sortie = vec!["-q".to_string()];
+    let mut i = 0;
+    while i < argv.len() {
+        let a = &argv[i];
+        i += 1;
+        let Some(opts) = a.strip_prefix('-').filter(|o| !o.is_empty() && *o != "-") else {
+            // `--` ou serveur : le reste est recopié tel quel.
+            sortie.extend(argv[i - 1..].iter().cloned());
+            break;
+        };
+        let mut garde = String::new();
+        let mut valeur_suivante = false;
+        let mut sauter_valeur = false;
+        for (k, c) in opts.char_indices() {
+            if c == 'E' {
+                // Valeur collée (reste du groupe) ou argument suivant : retirée.
+                sauter_valeur = k + c.len_utf8() >= opts.len();
+                break;
+            }
+            if OPTIONS_A_VALEUR.contains(c) {
+                // La valeur (reste du groupe ou argument suivant) n'est pas lue.
+                garde.push_str(&opts[k..]);
+                valeur_suivante = k + c.len_utf8() >= opts.len();
+                break;
+            }
+            if !OPTIONS_JOURNAL.contains(c) {
+                garde.push(c);
+            }
+        }
+        if !garde.is_empty() {
+            sortie.push(format!("-{garde}"));
+        }
+        if valeur_suivante {
+            if let Some(v) = argv.get(i) {
+                sortie.push(v.clone());
+            }
+            i += 1;
+        } else if sauter_valeur {
+            i += 1;
+        }
+    }
+    sortie
+}
+
 /// Lit `user` et `hostname` dans la sortie de `ssh -G`.
 pub fn cible_depuis_ssh_g(sortie: &str, alias: &str) -> Option<CibleSsh> {
     let mut utilisateur = None;
@@ -603,6 +656,36 @@ mod tests {
         assert_eq!(a(&["git@github.com", "git-receive-pack 'x'"]), None);
         assert_eq!(a(&[]), None);
         assert_eq!(a(&["--"]), None);
+    }
+
+    #[test]
+    fn argv_de_ssh_g_sans_journal() {
+        let g = |x: &[&str]| argv_pour_ssh_g(&v(x));
+        // Rien à retirer : inchangé, `-q` en tête.
+        assert_eq!(g(&["srv"]), v(&["-q", "srv"]));
+        assert_eq!(
+            g(&["-p", "2222", "-l", "bob", "srv"]),
+            v(&["-q", "-p", "2222", "-l", "bob", "srv"])
+        );
+        // `-v` (répété), `-y`, `-E fichier` retirés, séparés ou collés.
+        assert_eq!(g(&["-v", "-E", "~/ssh.log", "srv"]), v(&["-q", "srv"]));
+        assert_eq!(g(&["-vvv", "-y", "-E~/ssh.log", "srv"]), v(&["-q", "srv"]));
+        // Dans un groupe : seules ces lettres partent ; `-E` termine le groupe.
+        assert_eq!(g(&["-vAE", "j.log", "srv"]), v(&["-q", "-A", "srv"]));
+        assert_eq!(g(&["-4vC", "srv"]), v(&["-q", "-4C", "srv"]));
+        // La valeur d'une autre option n'est jamais lue comme des options.
+        assert_eq!(g(&["-l", "-v", "srv"]), v(&["-q", "-l", "-v", "srv"]));
+        assert_eq!(g(&["-ovE", "srv"]), v(&["-q", "-ovE", "srv"]));
+        assert_eq!(
+            g(&["-F", "conf-vy", "srv"]),
+            v(&["-q", "-F", "conf-vy", "srv"])
+        );
+        // Le serveur et ce qui suit `--` restent tels quels.
+        assert_eq!(g(&["--", "-v"]), v(&["-q", "--", "-v"]));
+        assert_eq!(g(&["-v", "--", "srv"]), v(&["-q", "--", "srv"]));
+        // `-E` sans valeur (fin de ligne) : retiré sans panique.
+        assert_eq!(g(&["srv", "-E"]), v(&["-q", "srv", "-E"]));
+        assert_eq!(g(&["-E"]), v(&["-q"]));
     }
 
     #[test]

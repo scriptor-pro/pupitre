@@ -1103,7 +1103,7 @@ fn resoudre_cible_ssh(
         .spawn(travail);
 }
 
-/// Sortie de `ssh -G <argv>` lancé dans `dossier` s'il est lisible (un `-F` relatif s'y
+/// Sortie de `ssh -G <argv>` (sans les options de journal : `mode::argv_pour_ssh_g`) lancé dans `dossier` s'il est lisible (un `-F` relatif s'y
 /// résout comme pour l'utilisateur), `None` en cas d'échec ou de dépassement du délai.
 fn lancer_ssh_g(argv: &[String], dossier: Option<&Path>) -> Option<String> {
     use std::io::Read;
@@ -1111,7 +1111,7 @@ fn lancer_ssh_g(argv: &[String], dossier: Option<&Path>) -> Option<String> {
     let mut commande = Command::new("ssh");
     commande
         .arg("-G")
-        .args(argv)
+        .args(mode::argv_pour_ssh_g(argv))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
@@ -1215,5 +1215,36 @@ mod tests {
         // Un élévateur présent garde le contrôle périodique ; un autre groupe le relance.
         assert!(doit_detecter(Some(7), 7, &mut re, true));
         assert!(doit_detecter(Some(7), 8, &mut re, false));
+    }
+
+    /// Le vrai `ssh -G`, appelé avec le `-v -E journal` de l'utilisateur, n'écrit rien dans
+    /// ce journal (ignoré si `ssh` n'est pas installé).
+    #[test]
+    fn ssh_g_n_ecrit_pas_le_journal_de_l_utilisateur() {
+        if std::process::Command::new("ssh")
+            .arg("-V")
+            .output()
+            .is_err()
+        {
+            return;
+        }
+        let d = tempfile::tempdir().unwrap();
+        let journal = d.path().join("ssh.log");
+        let argv: Vec<String> = [
+            "-vv",
+            "-y",
+            "-E",
+            journal.to_str().unwrap(),
+            "exemple.invalid",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let sortie = super::lancer_ssh_g(&argv, Some(d.path())).unwrap();
+        assert!(sortie.contains("hostname exemple.invalid"), "{sortie}");
+        assert!(
+            !journal.exists(),
+            "journal de l'utilisateur écrit par ssh -G"
+        );
     }
 }
