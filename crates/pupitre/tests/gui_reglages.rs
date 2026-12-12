@@ -74,6 +74,9 @@ fn main() {
     ex.lancer("police_seule_partie_changee_ecrite", || {
         police_partie_changee(&pupitre, &config)
     });
+    ex.lancer("traverser_la_taille_ne_reecrit_rien", || {
+        traverser_la_taille(&pupitre, &config)
+    });
     ex.lancer("notification_ecrite_dans_sa_table", || {
         notification(&pupitre, &config)
     });
@@ -273,6 +276,29 @@ fn police_partie_changee(p: &Rc<Pupitre>, config: &Path) -> Resultat {
     let texte = std::fs::read_to_string(config).unwrap();
     verifier(texte.starts_with(COMMENTAIRE), || {
         format!("commentaire perdu : {texte:?}")
+    })?;
+    fermer_reglages();
+    Ok(())
+}
+
+/// Entrer dans le champ Taille puis en sortir au clavier, sans rien changer, n'écrit pas le
+/// fichier — même si sa taille a plus de décimales que le champ n'en affiche.
+fn traverser_la_taille(p: &Rc<Pupitre>, config: &Path) -> Resultat {
+    let contenu = format!("{COMMENTAIRE}police = \"B612 Mono 12.25\"\n");
+    let w = preparer(p, config, &contenu)?;
+    let taille = compteur_pour(&w, "Taille de la police")?;
+    let police = liste_pour(&w, "Police")?;
+    verifier(taille.grab_focus(), || {
+        "le champ Taille ne prend pas le focus".into()
+    })?;
+    patienter(Duration::from_millis(300));
+    verifier(police.grab_focus(), || {
+        "la liste Police ne prend pas le focus".into()
+    })?;
+    patienter(Duration::from_millis(300));
+    let texte = std::fs::read_to_string(config).unwrap();
+    verifier(texte == contenu, || {
+        format!("fichier réécrit sans action : {texte:?}")
     })?;
     fermer_reglages();
     Ok(())

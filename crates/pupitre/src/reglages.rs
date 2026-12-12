@@ -305,22 +305,32 @@ fn decouper_police(police: &str) -> (&str, Option<&str>) {
 /// Nouvelle valeur de `police` : seule la partie changée remplace celle de `dans_fichier`
 /// (la valeur lue dans le fichier au moment d'écrire). Une taille décimale ou une
 /// modification faite à la main pendant que la fenêtre est ouverte n'est ainsi jamais
-/// écrasée par ce qu'affichait l'autre champ.
-fn police_mise_a_jour(dans_fichier: &str, changement: ChangementPolice<'_>) -> String {
+/// écrasée par ce qu'affichait l'autre champ. `None` : rien à écrire — la taille est celle
+/// que le champ affiche déjà pour le fichier (une décimale). Sortir du champ fait relire son
+/// texte à GTK (« 12,2 » pour 12.25) et émet un changement sans action de l'utilisateur.
+fn police_mise_a_jour(dans_fichier: &str, changement: ChangementPolice<'_>) -> Option<String> {
     let (famille, taille) = decouper_police(dans_fichier);
     match changement {
-        ChangementPolice::Famille(f) => match taille {
+        ChangementPolice::Famille(f) => Some(match taille {
             Some(t) => format!("{f} {t}"),
             None => f.to_string(),
-        },
+        }),
         ChangementPolice::Taille(t) => {
+            // Comparaison sur le texte affiché par le champ (`{:.1}` arrondit comme printf).
+            let affichee = |v: f64| format!("{v:.1}");
+            if taille
+                .and_then(|x| x.parse::<f64>().ok())
+                .is_some_and(|x| affichee(x) == affichee(t))
+            {
+                return None;
+            }
             // Une décimale au plus ; `{}` écrit 12 pour 12.0 et 12.5 pour 12.5.
             let t = (t * 10.0).round() / 10.0;
-            if famille.is_empty() {
+            Some(if famille.is_empty() {
                 format!("{t}")
             } else {
                 format!("{famille} {t}")
-            }
+            })
         }
     }
 }
@@ -358,8 +368,9 @@ fn remplir(champs: &gtk::Box, config: &Config, etat: &gtk::Label) {
             let dans_fichier = charger(&chemin_config())
                 .map(|c| c.police)
                 .unwrap_or_default();
-            let texte = police_mise_a_jour(&dans_fichier, changement);
-            enregistrer(&champs, &etat, &["police"], Value::from(texte));
+            if let Some(texte) = police_mise_a_jour(&dans_fichier, changement) {
+                enregistrer(&champs, &etat, &["police"], Value::from(texte));
+            }
         })
     };
     let e = ecrire.clone();
@@ -496,27 +507,50 @@ mod tests {
         let m = police_mise_a_jour;
         // Famille changée : la taille du fichier est gardée telle quelle (décimale comprise).
         assert_eq!(
-            m("Luciole Mono 12.5", Famille("IBM Plex Mono")),
-            "IBM Plex Mono 12.5"
+            m("Luciole Mono 12.5", Famille("IBM Plex Mono")).as_deref(),
+            Some("IBM Plex Mono 12.5")
         );
-        assert_eq!(m("Luciole Mono 12.25", Famille("X")), "X 12.25");
         assert_eq!(
-            m("Luciole Mono 14", Famille("Atkinson Hyperlegible Mono")),
-            "Atkinson Hyperlegible Mono 14"
+            m("Luciole Mono 12.25", Famille("X")).as_deref(),
+            Some("X 12.25")
+        );
+        assert_eq!(
+            m("Luciole Mono 14", Famille("Atkinson Hyperlegible Mono")).as_deref(),
+            Some("Atkinson Hyperlegible Mono 14")
         );
         // Sans taille dans le fichier : aucune n'est inventée.
-        assert_eq!(m("Iosevka", Famille("B612 Mono")), "B612 Mono");
+        assert_eq!(
+            m("Iosevka", Famille("B612 Mono")).as_deref(),
+            Some("B612 Mono")
+        );
         // Taille changée : la famille du fichier est gardée.
-        assert_eq!(m("Luciole Mono 14", Taille(12.5)), "Luciole Mono 12.5");
-        assert_eq!(m("Luciole Mono 14", Taille(13.0)), "Luciole Mono 13");
-        assert_eq!(m("Iosevka", Taille(12.0)), "Iosevka 12");
+        assert_eq!(
+            m("Luciole Mono 14", Taille(12.5)).as_deref(),
+            Some("Luciole Mono 12.5")
+        );
+        assert_eq!(
+            m("Luciole Mono 14", Taille(13.0)).as_deref(),
+            Some("Luciole Mono 13")
+        );
+        assert_eq!(m("Iosevka", Taille(12.0)).as_deref(), Some("Iosevka 12"));
         // Une famille dont le nom finit par un nombre n'est pas coupée à tort.
-        assert_eq!(m("Nordwand Mono 2 11", Taille(12.0)), "Nordwand Mono 2 12");
+        assert_eq!(
+            m("Nordwand Mono 2 11", Taille(12.0)).as_deref(),
+            Some("Nordwand Mono 2 12")
+        );
         // Valeur vide : la famille choisie seule.
-        assert_eq!(m("", Famille("X")), "X");
+        assert_eq!(m("", Famille("X")).as_deref(), Some("X"));
         // La taille écrite n'a jamais plus d'une décimale.
-        assert_eq!(m("X 11", Taille(12.000_000_1)), "X 12");
-        assert_eq!(m("X 11", Taille(12.46)), "X 12.5");
+        assert_eq!(m("X 11", Taille(12.000_000_1)).as_deref(), Some("X 12"));
+        assert_eq!(m("X 11", Taille(12.46)).as_deref(), Some("X 12.5"));
+        // Taille identique à ce qu'affiche le champ (une décimale) : rien à écrire. Sortir
+        // du champ fait relire son texte à GTK (12,2 pour 12.25) sans action de l'utilisateur.
+        assert_eq!(m("X 12.25", Taille(12.2)), None);
+        assert_eq!(m("X 14", Taille(14.0)), None);
+        assert_eq!(m("X 12.5", Taille(12.5)), None);
+        // Une vraie modification s'écrit, même petite.
+        assert_eq!(m("X 12.25", Taille(12.3)).as_deref(), Some("X 12.3"));
+        assert_eq!(m("X 12.25", Taille(12.7)).as_deref(), Some("X 12.7"));
     }
 
     #[test]
