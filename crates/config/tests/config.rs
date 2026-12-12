@@ -469,7 +469,7 @@ fn raccourcis_lus_avec_leur_ligne() -> R {
     let chemin = d.path().join("pupitre.toml");
     std::fs::write(
         &chemin,
-        "police = \"B612 Mono 11\"\n\n[raccourcis]\n# un commentaire\ncopier = \"Ctrl+Maj+X\"\ncoller = \"\"\nplein_ecran = 5\n",
+        "police = \"Luciole Mono 11\"\n\n[raccourcis]\n# un commentaire\ncopier = \"Ctrl+Maj+X\"\ncoller = \"\"\nplein_ecran = 5\n",
     )?;
     let c = charger(&chemin).map_err(|e| e.message)?;
     let lu = |cle: &str| c.raccourcis.iter().find(|r| r.cle == cle).cloned();
