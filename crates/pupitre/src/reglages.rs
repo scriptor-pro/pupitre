@@ -80,6 +80,8 @@ const NOTIFICATIONS: &[(&[&str], &str)] = &[
 const TAILLE_MIN: f64 = 6.0;
 const TAILLE_MAX: f64 = 72.0;
 const TAILLE_DEFAUT: f64 = 11.0;
+/// Pas du champ Taille : le demi-point.
+const PAS_TAILLE: f64 = 0.5;
 
 thread_local! {
     static OUVERTE: RefCell<glib::WeakRef<gtk::Window>> = RefCell::new(glib::WeakRef::new());
@@ -283,6 +285,46 @@ fn police_et_taille(police: &str) -> (String, f64) {
     (police.trim().to_string(), TAILLE_DEFAUT)
 }
 
+/// Partie de la police changée dans la fenêtre.
+#[derive(Clone, Copy, Debug)]
+enum ChangementPolice<'a> {
+    Famille(&'a str),
+    Taille(f64),
+}
+
+/// Taille et famille de `police` (« Luciole Mono 12.5 »), la taille gardée telle qu'écrite ;
+/// `None` si le dernier mot n'est pas un nombre.
+fn decouper_police(police: &str) -> (&str, Option<&str>) {
+    let police = police.trim();
+    match police.rsplit_once(' ') {
+        Some((famille, taille)) if taille.parse::<f64>().is_ok() => (famille.trim(), Some(taille)),
+        _ => (police, None),
+    }
+}
+
+/// Nouvelle valeur de `police` : seule la partie changée remplace celle de `dans_fichier`
+/// (la valeur lue dans le fichier au moment d'écrire). Une taille décimale ou une
+/// modification faite à la main pendant que la fenêtre est ouverte n'est ainsi jamais
+/// écrasée par ce qu'affichait l'autre champ.
+fn police_mise_a_jour(dans_fichier: &str, changement: ChangementPolice<'_>) -> String {
+    let (famille, taille) = decouper_police(dans_fichier);
+    match changement {
+        ChangementPolice::Famille(f) => match taille {
+            Some(t) => format!("{f} {t}"),
+            None => f.to_string(),
+        },
+        ChangementPolice::Taille(t) => {
+            // Une décimale au plus ; `{}` écrit 12 pour 12.0 et 12.5 pour 12.5.
+            let t = (t * 10.0).round() / 10.0;
+            if famille.is_empty() {
+                format!("{t}")
+            } else {
+                format!("{famille} {t}")
+            }
+        }
+    }
+}
+
 fn remplir(champs: &gtk::Box, config: &Config, etat: &gtk::Label) {
     // Police et taille : la police actuelle est ajoutée à la liste si elle n'y est pas.
     let (famille, taille) = police_et_taille(&config.police);
@@ -291,27 +333,43 @@ fn remplir(champs: &gtk::Box, config: &Config, etat: &gtk::Label) {
         .map(|f| (f.clone(), f))
         .collect();
     let (dpolice, valeurs) = liste(&familles, &famille, None);
-    let spin = gtk::SpinButton::with_range(TAILLE_MIN, TAILLE_MAX, 1.0);
+    // Demi-points (12 ; 12,5 ; 13) : une décimale affichée.
+    let spin = gtk::SpinButton::with_range(TAILLE_MIN, TAILLE_MAX, PAS_TAILLE);
+    spin.set_digits(1);
+    // Taille entière affichée (et lue par Orca) « 11 », non « 11,0 » ; une demi-taille garde
+    // l'affichage de GTK (« 12,5 », séparateur de la langue).
+    spin.connect_output(|s| {
+        let v = s.value();
+        if v.fract() == 0.0 {
+            s.set_text(&format!("{v:.0}"));
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
     spin.set_value(taille);
     rangee(champs, &t("reglages-police"), &dpolice);
     rangee(champs, &t("reglages-taille"), &spin);
-    // Les deux champs s'écrivent ensemble : « famille taille ».
-    let valeurs = Rc::new(valeurs);
+    // Les deux champs partagent la clé `police` (« famille taille ») : chacun ne remplace
+    // que sa partie, dans la valeur relue du fichier au moment d'écrire.
     let ecrire = {
         let (champs, etat) = (champs.clone(), etat.clone());
-        let (dpolice, spin, valeurs) = (dpolice.clone(), spin.clone(), valeurs.clone());
-        Rc::new(move || {
-            let Some(f) = valeurs.get(dpolice.selected() as usize) else {
-                return;
-            };
-            let texte = format!("{f} {}", spin.value_as_int());
+        Rc::new(move |changement: ChangementPolice<'_>| {
+            let dans_fichier = charger(&chemin_config())
+                .map(|c| c.police)
+                .unwrap_or_default();
+            let texte = police_mise_a_jour(&dans_fichier, changement);
             enregistrer(&champs, &etat, &["police"], Value::from(texte));
         })
     };
     let e = ecrire.clone();
-    dpolice.connect_selected_notify(move |_| e());
+    dpolice.connect_selected_notify(move |d| {
+        if let Some(f) = valeurs.get(d.selected() as usize) {
+            e(ChangementPolice::Famille(f));
+        }
+    });
     let e = ecrire;
-    spin.connect_value_changed(move |_| e());
+    spin.connect_value_changed(move |s| e(ChangementPolice::Taille(s.value())));
 
     // Thème : un thème fichier est montré comme « personnalisé », sans jamais être écrasé.
     let (courant, perso) = match &config.theme {
@@ -430,6 +488,35 @@ mod tests {
         assert_eq!(police_et_taille("Iosevka"), ("Iosevka".into(), 11.0));
         assert_eq!(police_et_taille("X 200"), ("X".into(), 72.0));
         assert_eq!(police_et_taille("X 2"), ("X".into(), 6.0));
+    }
+
+    #[test]
+    fn police_seule_partie_changee() {
+        use ChangementPolice::{Famille, Taille};
+        let m = police_mise_a_jour;
+        // Famille changée : la taille du fichier est gardée telle quelle (décimale comprise).
+        assert_eq!(
+            m("Luciole Mono 12.5", Famille("IBM Plex Mono")),
+            "IBM Plex Mono 12.5"
+        );
+        assert_eq!(m("Luciole Mono 12.25", Famille("X")), "X 12.25");
+        assert_eq!(
+            m("Luciole Mono 14", Famille("Atkinson Hyperlegible Mono")),
+            "Atkinson Hyperlegible Mono 14"
+        );
+        // Sans taille dans le fichier : aucune n'est inventée.
+        assert_eq!(m("Iosevka", Famille("B612 Mono")), "B612 Mono");
+        // Taille changée : la famille du fichier est gardée.
+        assert_eq!(m("Luciole Mono 14", Taille(12.5)), "Luciole Mono 12.5");
+        assert_eq!(m("Luciole Mono 14", Taille(13.0)), "Luciole Mono 13");
+        assert_eq!(m("Iosevka", Taille(12.0)), "Iosevka 12");
+        // Une famille dont le nom finit par un nombre n'est pas coupée à tort.
+        assert_eq!(m("Nordwand Mono 2 11", Taille(12.0)), "Nordwand Mono 2 12");
+        // Valeur vide : la famille choisie seule.
+        assert_eq!(m("", Famille("X")), "X");
+        // La taille écrite n'a jamais plus d'une décimale.
+        assert_eq!(m("X 11", Taille(12.000_000_1)), "X 12");
+        assert_eq!(m("X 11", Taille(12.46)), "X 12.5");
     }
 
     #[test]

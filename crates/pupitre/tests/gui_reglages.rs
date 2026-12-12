@@ -71,6 +71,9 @@ fn main() {
         champs_etiquetes(&pupitre, &config)
     });
     ex.lancer("changement_applique", || changement(&pupitre, &config));
+    ex.lancer("police_seule_partie_changee_ecrite", || {
+        police_partie_changee(&pupitre, &config)
+    });
     ex.lancer("notification_ecrite_dans_sa_table", || {
         notification(&pupitre, &config)
     });
@@ -185,6 +188,94 @@ fn liste_pour(w: &gtk::Window, libelle: &str) -> Result<gtk::DropDown, String> {
         }
     }
     Err(format!("liste « {libelle} » absente"))
+}
+
+fn compteur_pour(w: &gtk::Window, libelle: &str) -> Result<gtk::SpinButton, String> {
+    tous(w)
+        .into_iter()
+        .filter_map(|x| x.downcast::<gtk::Label>().ok())
+        .filter(|l| l.text() == libelle)
+        .find_map(|l| l.mnemonic_widget()?.downcast::<gtk::SpinButton>().ok())
+        .ok_or_else(|| format!("compteur « {libelle} » absent"))
+}
+
+/// Choisit `texte` dans la liste `d` (libellé affiché).
+fn choisir(d: &gtk::DropDown, texte: &str) -> Result<(), String> {
+    let m = d.model().ok_or("liste sans modèle")?;
+    let i = (0..m.n_items())
+        .find(|&i| {
+            m.item(i)
+                .and_downcast::<gtk::StringObject>()
+                .is_some_and(|o| o.string() == texte)
+        })
+        .ok_or_else(|| format!("« {texte} » absent de la liste"))?;
+    d.set_selected(i);
+    Ok(())
+}
+
+fn police_ecrite(config: &Path) -> String {
+    charger(config).map(|c| c.police).unwrap_or_default()
+}
+
+/// La police et sa taille partagent la clé `police` : changer l'une garde l'autre telle
+/// qu'elle est dans le fichier — taille décimale comprise, et même modifiée à la main
+/// pendant que la fenêtre est ouverte.
+fn police_partie_changee(p: &Rc<Pupitre>, config: &Path) -> Resultat {
+    let w = preparer(
+        p,
+        config,
+        &format!("{COMMENTAIRE}police = \"B612 Mono 12.5\"\n"),
+    )?;
+    let taille = compteur_pour(&w, "Taille de la police")?;
+    verifier((taille.value() - 12.5).abs() < 1e-9, || {
+        format!("taille affichée {}", taille.value())
+    })?;
+    verifier(["12,5", "12.5"].contains(&taille.text().as_str()), || {
+        format!("texte affiché {:?}", taille.text())
+    })?;
+    let police = liste_pour(&w, "Police")?;
+    // Famille changée : la demi-taille reste.
+    choisir(&police, "IBM Plex Mono")?;
+    let v = police_ecrite(config);
+    verifier(v == "IBM Plex Mono 12.5", || {
+        format!("après la famille : {v:?}")
+    })?;
+    // Modifiée à la main, fenêtre ouverte, puis famille changée : la taille du fichier reste.
+    std::fs::write(
+        config,
+        format!("{COMMENTAIRE}police = \"IBM Plex Mono 14\"\n"),
+    )
+    .unwrap();
+    choisir(&police, "B612 Mono")?;
+    let v = police_ecrite(config);
+    verifier(v == "B612 Mono 14", || {
+        format!("après la modification à la main : {v:?}")
+    })?;
+    // Taille changée : la famille du fichier reste ; demi-points écrits sans « .0 ».
+    std::fs::write(
+        config,
+        format!("{COMMENTAIRE}police = \"Nordwand Mono 14\"\n"),
+    )
+    .unwrap();
+    taille.set_value(13.0);
+    let v = police_ecrite(config);
+    verifier(v == "Nordwand Mono 13", || {
+        format!("après la taille : {v:?}")
+    })?;
+    verifier(taille.text() == "13", || {
+        format!("taille entière affichée {:?}", taille.text())
+    })?;
+    taille.spin(gtk::SpinType::StepForward, 0.5);
+    let v = police_ecrite(config);
+    verifier(v == "Nordwand Mono 13.5", || {
+        format!("après un pas : {v:?}")
+    })?;
+    let texte = std::fs::read_to_string(config).unwrap();
+    verifier(texte.starts_with(COMMENTAIRE), || {
+        format!("commentaire perdu : {texte:?}")
+    })?;
+    fermer_reglages();
+    Ok(())
 }
 
 fn case_pour(w: &gtk::Window, libelle: &str) -> Result<gtk::CheckButton, String> {
