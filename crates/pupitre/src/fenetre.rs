@@ -2688,12 +2688,10 @@ fn police_de_secours(police: &str) -> Option<(String, String)> {
         return None;
     }
     // Une police installée depuis le démarrage n'est pas encore connue : fontconfig est relu
-    // une fois avant de se rabattre sur la police de secours.
-    if !famille.is_empty() {
-        crate::polices::relire_polices();
-        if connue() {
-            return None;
-        }
+    // (seulement si une police ou sa configuration a changé) avant de se rabattre sur la
+    // police de secours.
+    if !famille.is_empty() && crate::polices::relire_polices() && connue() {
+        return None;
     }
     let mut secours = gtk::pango::FontDescription::new();
     secours.set_family(POLICE_DE_SECOURS);

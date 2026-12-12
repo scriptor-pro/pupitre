@@ -8,6 +8,7 @@ use gtk::glib::translate::from_glib_none;
 use gtk::pango;
 use gtk::prelude::*;
 use pupitre_i18n::{ta, ArgI18n};
+use std::cell::Cell;
 use std::ffi::{c_int, c_uchar, c_void, CString};
 use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
@@ -21,6 +22,15 @@ extern "C" {
     /// Relit la configuration et les dossiers de polices (nouvelle configuration courante).
     /// Les dossiers ajoutés par `FcConfigAppFontAddDir` sont perdus : à rajouter ensuite.
     fn FcInitReinitialize() -> c_int;
+    /// Dossiers de polices lus (sous-dossiers compris) ; liste à libérer par `FcStrListDone`.
+    fn FcConfigGetFontDirs(config: *mut c_void) -> *mut c_void;
+    /// Dossiers de polices nommés par la configuration (même absents).
+    fn FcConfigGetConfigDirs(config: *mut c_void) -> *mut c_void;
+    /// Fichiers de configuration lus.
+    fn FcConfigGetConfigFiles(config: *mut c_void) -> *mut c_void;
+    /// Élément suivant (chaîne possédée par la liste), nul à la fin.
+    fn FcStrListNext(liste: *mut c_void) -> *const c_uchar;
+    fn FcStrListDone(liste: *mut c_void);
 }
 
 #[link(name = "pangocairo-1.0")]
@@ -98,10 +108,20 @@ pub fn enregistrer_polices_embarquees(dossier: &Path) -> bool {
     unsafe { FcConfigAppFontAddDir(std::ptr::null_mut(), chemin.as_ptr().cast()) != 0 }
 }
 
-/// Relit fontconfig (une police installée depuis le démarrage devient visible), rajoute les
-/// polices embarquées, puis prévient Pango.
-pub fn relire_polices() {
-    // SAFETY : fontconfig est utilisé depuis le fil principal, comme partout dans Pupitre.
+/// Relit fontconfig si une police ou sa configuration a changé depuis le dernier chargement
+/// (une police installée depuis le démarrage devient visible), rajoute les polices
+/// embarquées, puis prévient Pango. Rend `true` si fontconfig a été relu. Sans changement,
+/// rien n'est relu : une police réglée mais absente du système ne fait pas relire toute la
+/// configuration à chaque rechargement de `pupitre.toml`.
+pub fn relire_polices() -> bool {
+    // L'empreinte est comparée à celle du dernier chargement (nanosecondes : `FcConfigUptoDate`
+    // ne compare qu'à la seconde, et une police posée dans la seconde d'une vérification ne
+    // serait jamais vue). Premier appel : fontconfig est relu, faute de référence.
+    let avant = empreinte_fontconfig();
+    if EMPREINTE.with(Cell::get) == Some(avant) {
+        return false;
+    }
+    // SAFETY : sans argument ; fontconfig protège sa configuration courante par un verrou.
     unsafe {
         FcInitReinitialize();
     }
@@ -116,6 +136,65 @@ pub fn relire_polices() {
             pango_fc_font_map_config_changed(carte);
         }
     }
+    // Après relecture : la liste des dossiers a pu changer (nouveau sous-dossier).
+    EMPREINTE.with(|e| e.set(Some(empreinte_fontconfig())));
+    true
+}
+
+thread_local! {
+    /// Empreinte de fontconfig au dernier chargement par `relire_polices`.
+    static EMPREINTE: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+/// Chemins d'une liste de fontconfig (`FcStrList`), libérée ensuite.
+///
+/// # Safety
+/// `liste` est nul ou une `FcStrList` rendue par fontconfig, pas encore libérée.
+unsafe fn chemins_de(liste: *mut c_void) -> Vec<PathBuf> {
+    let mut v = Vec::new();
+    if liste.is_null() {
+        return v;
+    }
+    loop {
+        // SAFETY : `liste` est valide (contrat de la fonction) et pas encore libérée.
+        let c = unsafe { FcStrListNext(liste) };
+        if c.is_null() {
+            break;
+        }
+        // SAFETY : chaîne C terminée par un nul, possédée par la liste, encore vivante.
+        let octets = unsafe { std::ffi::CStr::from_ptr(c.cast()) }.to_bytes();
+        v.push(PathBuf::from(std::ffi::OsStr::from_bytes(octets)));
+    }
+    // SAFETY : libérée une seule fois, plus utilisée ensuite.
+    unsafe { FcStrListDone(liste) };
+    v
+}
+
+/// Empreinte des dossiers de polices et des fichiers de configuration de fontconfig : chemin
+/// et date de modification à la nanoseconde (absent compris). Poser une police dans un
+/// dossier, créer un sous-dossier ou changer la configuration la change.
+fn empreinte_fontconfig() -> u64 {
+    use std::hash::{Hash, Hasher};
+    use std::os::unix::fs::MetadataExt;
+    // SAFETY : pointeur nul = configuration courante ; chaque liste est lue puis libérée
+    // une seule fois par `chemins_de`.
+    let mut chemins = unsafe {
+        let mut c = chemins_de(FcConfigGetFontDirs(std::ptr::null_mut()));
+        c.extend(chemins_de(FcConfigGetConfigDirs(std::ptr::null_mut())));
+        c.extend(chemins_de(FcConfigGetConfigFiles(std::ptr::null_mut())));
+        c
+    };
+    chemins.sort();
+    chemins.dedup();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for c in &chemins {
+        c.hash(&mut h);
+        std::fs::metadata(c)
+            .ok()
+            .map(|m| (m.mtime(), m.mtime_nsec(), m.ino()))
+            .hash(&mut h);
+    }
+    h.finish()
 }
 
 /// Familles à chasse fixe vues par Pango (polices du système et embarquées), triées sans tenir
