@@ -192,6 +192,31 @@ unsafe fn chemins_de(liste: *mut c_void) -> Vec<PathBuf> {
     v
 }
 
+/// Emplacements de la configuration personnelle de fontconfig : `$XDG_CONFIG_HOME/fontconfig`
+/// (ou `~/.config/fontconfig`), son `fonts.conf` et son `conf.d`, et les anciens
+/// `~/.fonts.conf` et `~/.fonts.conf.d`.
+fn emplacements_config_personnelle() -> Vec<PathBuf> {
+    let maison = std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| maison.as_ref().map(|m| m.join(".config")));
+    let mut v = Vec::new();
+    if let Some(c) = config {
+        let d = c.join("fontconfig");
+        v.push(d.join("fonts.conf"));
+        v.push(d.join("conf.d"));
+        v.push(d);
+    }
+    if let Some(m) = maison {
+        v.push(m.join(".fonts.conf"));
+        v.push(m.join(".fonts.conf.d"));
+    }
+    v
+}
+
 /// Empreinte des dossiers de polices et des fichiers de configuration de fontconfig : chemin
 /// et date de modification à la nanoseconde (absent compris). Poser une police dans un
 /// dossier, créer un sous-dossier ou changer la configuration la change.
@@ -206,6 +231,9 @@ fn empreinte_fontconfig() -> u64 {
         c.extend(chemins_de(FcConfigGetConfigFiles(std::ptr::null_mut())));
         c
     };
+    // Configuration personnelle absente au démarrage : fontconfig ne la liste pas, mais la
+    // créer doit faire relire (emplacements lus par fontconfig, existants ou non).
+    chemins.extend(emplacements_config_personnelle());
     chemins.sort();
     chemins.dedup();
     let mut h = std::collections::hash_map::DefaultHasher::new();

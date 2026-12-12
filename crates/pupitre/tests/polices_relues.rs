@@ -17,6 +17,9 @@ fn fontconfig_relu_seulement_apres_un_changement() {
     std::env::set_var("HOME", perso.path());
     std::env::set_var("XDG_DATA_HOME", perso.path().join(".local/share"));
     std::env::set_var("XDG_CACHE_HOME", perso.path().join(".cache"));
+    // Pas de configuration personnelle de fontconfig au démarrage.
+    let conf = perso.path().join(".config/fontconfig");
+    std::env::set_var("XDG_CONFIG_HOME", perso.path().join(".config"));
 
     // Premier appel : la configuration est chargée ; aucun changement ensuite.
     relire_polices();
@@ -41,4 +44,18 @@ fn fontconfig_relu_seulement_apres_un_changement() {
         !relire_polices(),
         "fontconfig relu de nouveau sans changement"
     );
+
+    // Configuration personnelle créée pendant l'exécution (absente au démarrage, donc pas
+    // dans la liste des fichiers lus par fontconfig) : vue, puis un conf.d créé ensuite.
+    std::fs::create_dir_all(&conf).unwrap();
+    std::fs::write(
+        conf.join("fonts.conf"),
+        "<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"fonts.dtd\">\n<fontconfig/>\n",
+    )
+    .unwrap();
+    assert!(relire_polices(), "fonts.conf créé : fontconfig non relu");
+    assert!(!relire_polices());
+    std::fs::create_dir_all(conf.join("conf.d")).unwrap();
+    assert!(relire_polices(), "conf.d créé : fontconfig non relu");
+    assert!(!relire_polices());
 }
