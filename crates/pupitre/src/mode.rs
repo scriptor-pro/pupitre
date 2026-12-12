@@ -122,7 +122,15 @@ pub fn derniere_ligne_du_rejeu(data: &[u8]) -> String {
                         }
                         i += 1;
                     }
-                    _ => i += 1,
+                    // ESC, octets intermédiaires (0x20 à 0x2f), octet final : `ESC ( B`
+                    // (jeu de caractères, émis par `tput sgr0`), `ESC # 8`… ; sans
+                    // intermédiaire, ESC suivi d'un seul octet (`ESC =`, `ESC 7`).
+                    _ => {
+                        while i < data.len() && (0x20..=0x2f).contains(&data[i]) {
+                            i += 1;
+                        }
+                        i += 1;
+                    }
                 }
             }
             b'\r' => {
@@ -400,6 +408,16 @@ mod tests {
         assert_eq!(
             derniere_ligne_du_rejeu(b"vieux\rdeploy@srv:~$ "),
             "deploy@srv:~$ "
+        );
+        // Séquences à octets intermédiaires (`tput sgr0` : ESC ( B ; ESC # 8, ESC ) 0) :
+        // retirées entières, octet final compris.
+        assert_eq!(
+            derniere_ligne_du_rejeu(b"\x1b[1m\x1b(Broot@srv\x1b(B\x1b[m:~# "),
+            "root@srv:~# "
+        );
+        assert_eq!(
+            derniere_ligne_du_rejeu(b"\x1b#8\x1b)0root@srv:~# "),
+            "root@srv:~# "
         );
         assert_eq!(derniere_ligne_du_rejeu(b"sortie\r\n"), "");
         assert_eq!(derniere_ligne_du_rejeu(b""), "");
