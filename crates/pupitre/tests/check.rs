@@ -222,7 +222,7 @@ fn pupitre_polices_refuse_un_argument() {
     assert_eq!(code, 2);
 }
 
-/// `pupitre -v` et `--version` : « pupitre 0.4.0-dev » (compilé hors du script de paquet) sur
+/// `pupitre -v` et `--version` : « pupitre 0.5.0-dev » (compilé hors du script de paquet) sur
 /// une ligne, code 0, sans affichage.
 #[test]
 fn version_courte_et_longue() {
