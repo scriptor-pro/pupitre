@@ -3,7 +3,9 @@
 Écrit à la main à chaque version publiée (politique : `docs/versions.md`). Les paquets d'essai
 entre deux versions (`0.4.0~git…`) n'y figurent pas.
 
-## 0.4.0 — en cours (étape 4)
+## 0.4.0 — 2026-12-13
+
+Étape 4 : le reste de la version 1 (hors traductions).
 
 - Onglets SSH, ADMIN et ROOT : étiquette, couleur conforme WCAG 2.2 AA et RGAA, cadre rayé pour
   ROOT, titre de la fenêtre et annonces Orca.
@@ -11,12 +13,22 @@ entre deux versions (`0.4.0~git…`) n'y figurent pas.
   (OSC 52, OSC 9, OSC 777).
 - Disposition du clavier dans la barre d'onglets, annoncée quand elle change.
 - Thèmes à contraste élevé sombre et clair (7:1).
-- Polices IBM Plex Mono, Nordwand Mono et Ioskeley Mono ; `pupitre polices`.
+- **Luciole Mono**, police par défaut (11 pt) : version à chasse fixe de Luciole, police conçue
+  pour les personnes malvoyantes (CC-BY 4.0). Aussi fournies : B612 Mono, Atkinson Hyperlegible
+  Mono, IBM Plex Mono, Nordwand Mono et Ioskeley Mono ; `pupitre polices`.
 - Raccourcis modifiables (`[raccourcis]`) ; fenêtre de réglages qui garde les commentaires de
   `pupitre.toml`.
 - « À propos », `pupitre -v`, bouton « + » juste après le dernier onglet.
 - Corrigé : le terminal remplit toute la fenêtre (plus de bande vide dessous, même agrandie).
 - Corrigé : plus de décor ROOT fugitif pendant la demande de mot de passe de `sudo`.
+- Corrigé : la fenêtre Réglages ne change que la partie modifiée de `police` (une taille décimale
+  ou une modification faite à la main est gardée) ; la taille avance par demi-points.
+- Corrigé : le texte d'une bulle venu d'un programme ne peut plus la mettre en forme ni y glisser
+  de lien (démons de notifications qui interprètent le balisage, comme celui de Xfce).
+- Corrigé : la recherche de la cible d'un onglet SSH n'écrit plus dans le journal `-E` de
+  l'utilisateur.
+- Une police installée pendant que Pupitre tourne est prise en compte sans relire toutes les
+  polices à chaque rechargement de la configuration.
 
 ## 0.1.0 — 2026-11-12
 
