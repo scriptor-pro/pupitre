@@ -112,3 +112,10 @@ plan. La règle (groupe au premier plan et descendants) voit donc le `bash` 0/0 
   15 caractères. `unix_update` n'a pas été observé (il sert au changement de mot de passe).
   Un délai de confirmation (deux contrôles) ne suffit pas : un flash de 100 à 300 ms peut durer
   plus de 250 ms.
+
+**Conséquence (relevée le 2026-12-13)** : la règle `NOPASSWD` n'a pas été rétablie après la
+mesure, et le mot de passe jetable n'a pas été conservé. Dans la VM Sway, `sudo` demande donc un
+mot de passe : l'arrêt propre de `scripts/vm.sh sway arreter` échoue. `arreter` le signale
+désormais, vérifie que QEMU s'arrête et, sinon, l'arrête par son pid. Pour retrouver un sudo
+sans mot de passe, recréer la VM (`scripts/vm.sh sway creer`).
+

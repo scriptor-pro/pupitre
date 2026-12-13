@@ -138,8 +138,24 @@ essayer() {
 }
 
 arreter() {
-  vm 'sudo systemctl poweroff' 2>/dev/null || true
-  echo "VM éteinte"
+  # Arrêt propre, sans jamais attendre un mot de passe (sudo -n) ; puis on vérifie que QEMU
+  # s'est vraiment arrêté. La VM Sway n'a plus de sudo sans mot de passe depuis la mesure du
+  # 2026-11-27 (docs/verifications/mode-uid-reel.md) : l'arrêt propre y échoue, et l'ancien
+  # « VM éteinte » laissait QEMU tourner. À défaut, QEMU est arrêté par son pid (comme
+  # débrancher la VM d'essai, jetable).
+  cd "$VM"
+  local pid
+  pid="$(cat qemu.pid 2>/dev/null || true)"
+  if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+    echo "VM déjà éteinte"; return 0
+  fi
+  vm 'sudo -n systemctl poweroff' 2>/dev/null || echo "arrêt propre refusé dans la VM" >&2
+  for _ in $(seq 60); do kill -0 "$pid" 2>/dev/null || { echo "VM éteinte"; return 0; }; sleep 1; done
+  echo "VM toujours allumée après 60 s : QEMU arrêté (pid $pid)" >&2
+  kill -TERM "$pid" 2>/dev/null || true
+  for _ in $(seq 20); do kill -0 "$pid" 2>/dev/null || { echo "VM éteinte (QEMU arrêté)"; return 0; }; sleep 1; done
+  echo "QEMU ne s'arrête pas (pid $pid)" >&2
+  return 1
 }
 
 case "${1:-}" in

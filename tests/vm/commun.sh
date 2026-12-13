@@ -74,7 +74,7 @@ derouler() {
   python3 - > "$R/atspi" 2>&1 <<'PY'
 import pyatspi
 def voir(n, p=0, prof=0):
-    if n is None or prof > 8:
+    if n is None or prof > 16:
         return
     try:
         r, nom = n.getRoleName(), n.name
@@ -99,7 +99,7 @@ PY
   python3 - > "$R/invite" 2>&1 <<'PY'
 import pyatspi
 def texte(n, prof=0):
-    if n is None or prof > 8:
+    if n is None or prof > 16:
         return
     try:
         if n.getRoleName() == "terminal":
