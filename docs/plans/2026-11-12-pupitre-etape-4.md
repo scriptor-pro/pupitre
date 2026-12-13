@@ -61,11 +61,11 @@ docs/verifications/etape-4.md
 
 **Files :** Create: `essai-jetable/etape4/` (scripts et `RESULTATS.md`), rien de livré.
 
-- [ ] **Step 1 : OSC 9 et 777 réels.** Relever les octets émis par Claude Code (fin de tâche, attente de réponse), par `notify-send`-like de `printf '\e]9;texte\a'` et `printf '\e]777;notify;titre;corps\a'` ; noter les variantes rencontrées (OSC 9 de ConEmu `9;4;…` = barre de progression, à **ignorer**).
-- [ ] **Step 2 : Bulles.** Sous Xfce (poste du porteur, xfce4-notifyd) et en VM GNOME/KDE : une `gio::Notification` envoyée par `fr.pupitre.Pupitre` s'affiche-t-elle ? Le clic active-t-il l'action `app.montrer-onglet` avec son paramètre ? Le mode « Ne pas déranger » la retient-il ?
-- [ ] **Step 3 : Disposition.** Sous X11 (poste du porteur) et Weston : valeurs de `layout_names()` et `active_layout_index()` pour fr dvorak + us ; le signal `notify::active-layout-index` arrive-t-il au changement ? (Xvfb ignore les changements de disposition : connu.)
-- [ ] **Step 4 : `toml_edit`.** Aller-retour de `assets/config/pupitre.toml` et d'un fichier annoté à la main : modifier `theme` garde-t-il octet pour octet le reste ?
-- [ ] **Step 5 : Consigner** dans `essai-jetable/etape4/RESULTATS.md`. **Critères :** bulles visibles sous Xfce et GNOME ; disposition lisible sous X11 ; aller-retour `toml_edit` sans perte. Si les bulles ne marchent pas sous Xfce : arrêter et en parler au porteur.
+- [x] **Step 1 : OSC 9 et 777 réels.** Relever les octets émis par Claude Code (fin de tâche, attente de réponse), par `notify-send`-like de `printf '\e]9;texte\a'` et `printf '\e]777;notify;titre;corps\a'` ; noter les variantes rencontrées (OSC 9 de ConEmu `9;4;…` = barre de progression, à **ignorer**).
+- [x] **Step 2 : Bulles.** Sous Xfce (poste du porteur, xfce4-notifyd) et en VM GNOME/KDE : une `gio::Notification` envoyée par `fr.pupitre.Pupitre` s'affiche-t-elle ? Le clic active-t-il l'action `app.montrer-onglet` avec son paramètre ? Le mode « Ne pas déranger » la retient-il ?
+- [x] **Step 3 : Disposition.** Sous X11 (poste du porteur) et Weston : valeurs de `layout_names()` et `active_layout_index()` pour fr dvorak + us ; le signal `notify::active-layout-index` arrive-t-il au changement ? (Xvfb ignore les changements de disposition : connu.)
+- [x] **Step 4 : `toml_edit`.** Aller-retour de `assets/config/pupitre.toml` et d'un fichier annoté à la main : modifier `theme` garde-t-il octet pour octet le reste ?
+- [x] **Step 5 : Consigner** dans `essai-jetable/etape4/RESULTATS.md`. **Critères :** bulles visibles sous Xfce et GNOME ; disposition lisible sous X11 ; aller-retour `toml_edit` sans perte. Si les bulles ne marchent pas sous Xfce : arrêter et en parler au porteur.
 
 ---
 
@@ -78,11 +78,11 @@ docs/verifications/etape-4.md
 
 **Règles :** OSC 52 : `52;<cibles>;<base64>` avec cibles contenant `c` ou vide → `PressePapiers` (texte UTF-8 ; base64 ou UTF-8 invalide → ignoré) ; `52;…;?` (lecture) → rien. OSC 9 : `9;<texte>` → `Notification { titre: None }`, sauf `9;4;…` (progression ConEmu) ignoré. OSC 777 : `777;notify;<titre>;<corps>` → `Notification { titre: Some }`. Séquence plus longue que `PRESSE_PAPIERS_MAX` en base64 (4/3) : suivie sans être copiée (mémoire bornée), puis ignorée. Caractères de contrôle retirés du titre et du corps. Même limite de débit que les marques (`LimiteMarques`).
 
-- [ ] **Step 1 : Tests** (`marques.rs`) : `osc52_copie` (`\e]52;c;QUJD\a` → `PressePapiers("ABC")`, octets intacts) ; `osc52_lecture_ignoree` ; `osc52_coupe_en_deux` ; `osc52_demesure_ignore` (2 Mio → rien, mémoire du lecteur < 2 × `OSC_MAX` après) ; `osc52_base64_invalide_ignore` ; `osc9_notification` ; `osc9_progression_ignoree` ; `osc777_notification` ; `controles_retires` ; serveur : `ordre_octets_puis_presse_papiers`, `adapter_pour_v3_retire_v4` ; client : `fond_v3_negocie_v3`. Fuzzing : la cible `marques` couvre les nouveaux préfixes.
-- [ ] **Step 2 :** `cargo test -p pupitre-proto -p pupitre-fond` → échec.
-- [ ] **Step 3 : Implémenter** dans l'automate existant (préfixes `133;`, `52;`, `9;`, `777;notify;`) : seule la charge OSC 52 est gardée au-delà de `OSC_MAX`, jusqu'à la borne ; base64 décodé sans dépendance nouvelle (fonction locale, testée).
-- [ ] **Step 4 :** tests verts ; fuzzing `marques` 5 min sans plantage.
-- [ ] **Step 5 : Commit** `feat(fond): presse-papiers (OSC 52) et notifications (OSC 9/777) transmis — protocole v4`.
+- [x] **Step 1 : Tests** (`marques.rs`) : `osc52_copie` (`\e]52;c;QUJD\a` → `PressePapiers("ABC")`, octets intacts) ; `osc52_lecture_ignoree` ; `osc52_coupe_en_deux` ; `osc52_demesure_ignore` (2 Mio → rien, mémoire du lecteur < 2 × `OSC_MAX` après) ; `osc52_base64_invalide_ignore` ; `osc9_notification` ; `osc9_progression_ignoree` ; `osc777_notification` ; `controles_retires` ; serveur : `ordre_octets_puis_presse_papiers`, `adapter_pour_v3_retire_v4` ; client : `fond_v3_negocie_v3`. Fuzzing : la cible `marques` couvre les nouveaux préfixes.
+- [x] **Step 2 :** `cargo test -p pupitre-proto -p pupitre-fond` → échec.
+- [x] **Step 3 : Implémenter** dans l'automate existant (préfixes `133;`, `52;`, `9;`, `777;notify;`) : seule la charge OSC 52 est gardée au-delà de `OSC_MAX`, jusqu'à la borne ; base64 décodé sans dépendance nouvelle (fonction locale, testée).
+- [x] **Step 4 :** tests verts ; fuzzing `marques` 5 min sans plantage.
+- [x] **Step 5 : Commit** `feat(fond): presse-papiers (OSC 52) et notifications (OSC 9/777) transmis — protocole v4`.
 
 ---
 
@@ -105,11 +105,11 @@ docs/verifications/etape-4.md
 
 L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit le modèle de la cloche : « titre, commande réussie », « titre, commande en échec », « titre, notification ». Clic sur la bulle → la fenêtre et l'onglet sont montrés (`app.montrer-onglet`, paramètre : numéro de session). `presse_papiers = false` : rien n'est copié ni affiché.
 
-- [ ] **Step 1 : Tests** : config : `notifications_par_defaut`, `notifications_lues`, `cle_inconnue_refusee` ; unitaires : `bulle_permise_intervalle` ; graphiques (faux fond dans le processus, comme `gui_commandes`) : `fin_commande_onglet_cache_coche`, `echec_onglet_cache_croix`, `indicateur_efface_a_l_activation`, `nom_accessible_avec_indicateur`, `notification_programme_point`, `copie_programme_message` (texte dans le presse-papiers, message « Un programme a copié 3 caractères. »), `copie_desactivee`, `notifications_en_rafale_bornees` (100 OSC 9 en 1 s → interface réactive, une seule bulle demandée), `bulle_seulement_hors_premier_plan` (une fausse fonction d'envoi compte les bulles).
-- [ ] **Step 2 :** échec.
-- [ ] **Step 3 : Implémenter.** L'envoi de bulle passe par une fonction remplaçable (tests) ; la vraie appelle `gio::Application::send_notification` avec l'identifiant `onglet-<session>` (une nouvelle bulle du même onglet remplace la précédente).
-- [ ] **Step 4 :** tests verts sous X11 et Wayland.
-- [ ] **Step 5 : Commit** `feat(pupitre): notifications — ✓/✗ et ● sur les onglets, bulles du bureau, copie signalée`.
+- [x] **Step 1 : Tests** : config : `notifications_par_defaut`, `notifications_lues`, `cle_inconnue_refusee` ; unitaires : `bulle_permise_intervalle` ; graphiques (faux fond dans le processus, comme `gui_commandes`) : `fin_commande_onglet_cache_coche`, `echec_onglet_cache_croix`, `indicateur_efface_a_l_activation`, `nom_accessible_avec_indicateur`, `notification_programme_point`, `copie_programme_message` (texte dans le presse-papiers, message « Un programme a copié 3 caractères. »), `copie_desactivee`, `notifications_en_rafale_bornees` (100 OSC 9 en 1 s → interface réactive, une seule bulle demandée), `bulle_seulement_hors_premier_plan` (une fausse fonction d'envoi compte les bulles).
+- [x] **Step 2 :** échec.
+- [x] **Step 3 : Implémenter.** L'envoi de bulle passe par une fonction remplaçable (tests) ; la vraie appelle `gio::Application::send_notification` avec l'identifiant `onglet-<session>` (une nouvelle bulle du même onglet remplace la précédente).
+- [x] **Step 4 :** tests verts sous X11 et Wayland.
+- [x] **Step 5 : Commit** `feat(pupitre): notifications — ✓/✗ et ● sur les onglets, bulles du bureau, copie signalée`.
 
 ---
 
@@ -122,9 +122,9 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Bandeau :** une ligne de texte non focalisable (indicateur seul, aucune action au clic), rôle « status », contraste du thème ; annonce « Disposition du clavier : French (Dvorak) » à chaque changement, y compris quand le bandeau est masqué ; aucune annonce au démarrage. Disposition illisible (index -1, liste vide) : bandeau caché, aucune erreur.
 
-- [ ] **Step 1 : Tests** : `texte_disposition_cas` (nom, code, masque, index hors bornes → `None`) ; `config_bandeau_clavier` (valeurs, défaut, valeur inconnue refusée avec la ligne) ; graphiques : `bandeau_place_et_texte` (entre la barre d'onglets et le terminal, texte non vide sous Xvfb), `bandeau_masque`, `une_annonce_par_changement` (changement simulé via `SuiviDisposition::changer_pour_tests`, deux fenêtres → une annonce), `bandeau_non_focalisable` (Ctrl+Tab ne s'y arrête pas).
-- [ ] **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** tests verts (X11, Wayland).
-- [ ] **Step 5 : Commit** `feat(pupitre): bandeau de disposition clavier, changements annoncés`.
+- [x] **Step 1 : Tests** : `texte_disposition_cas` (nom, code, masque, index hors bornes → `None`) ; `config_bandeau_clavier` (valeurs, défaut, valeur inconnue refusée avec la ligne) ; graphiques : `bandeau_place_et_texte` (entre la barre d'onglets et le terminal, texte non vide sous Xvfb), `bandeau_masque`, `une_annonce_par_changement` (changement simulé via `SuiviDisposition::changer_pour_tests`, deux fenêtres → une annonce), `bandeau_non_focalisable` (Ctrl+Tab ne s'y arrête pas).
+- [x] **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** tests verts (X11, Wayland).
+- [x] **Step 5 : Commit** `feat(pupitre): bandeau de disposition clavier, changements annoncés`.
 
 ---
 
@@ -139,10 +139,10 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Valeurs validées par le porteur (2026-11-15)** : voir `maquettes/theme-contraste-valeurs.md` (fait foi) et la conception §7.2 — contraste sombre sur fond `#2a2a2a`, contraste clair sur fond `#f5f5f5` (panneaux 7 `#eaeaea`) ; plus faibles paires 7,08:1 et 7,09:1.
 
-- [ ] **Step 1 : Maquettes et validation** (voir le point d'arrêt).
-- [ ] **Step 2 : Tests** : `themes_contraste_conformes` (`check_theme` vide pour les deux, `minimum == 7.0`) ; `themes_existants_inchanges` (sombre et clair : valeurs et minimum 4,5 identiques) ; `theme_fichier_minimum` (`minimum = 7` lu ; absent → 4,5 ; < 4,5 refusé) ; `config_contraste` (`theme = "contraste-sombre"` lu).
-- [ ] **Step 3 :** échec. **Step 4 :** implémenter. **Step 5 :** tests verts ; `pupitre check` sur chaque thème intégré → aucun problème.
-- [ ] **Step 6 : Commit** `feat(config): thèmes à contraste élevé sombre et clair (7:1)`.
+- [x] **Step 1 : Maquettes et validation** (voir le point d'arrêt).
+- [x] **Step 2 : Tests** : `themes_contraste_conformes` (`check_theme` vide pour les deux, `minimum == 7.0`) ; `themes_existants_inchanges` (sombre et clair : valeurs et minimum 4,5 identiques) ; `theme_fichier_minimum` (`minimum = 7` lu ; absent → 4,5 ; < 4,5 refusé) ; `config_contraste` (`theme = "contraste-sombre"` lu).
+- [x] **Step 3 :** échec. **Step 4 :** implémenter. **Step 5 :** tests verts ; `pupitre check` sur chaque thème intégré → aucun problème.
+- [x] **Step 6 : Commit** `feat(config): thèmes à contraste élevé sombre et clair (7:1)`.
 
 ---
 
@@ -155,9 +155,9 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 **Interfaces :**
 - Produces : `fn polices_chasse_fixe() -> Vec<String>` (familles à chasse fixe vues par Pango, triées, sans doublon) ; `pupitre polices` : une famille par ligne, les embarquées marquées « (fournie avec Pupitre) », code 0 ; police demandée introuvable au rechargement : fontconfig est relu une fois (`FcConfigBringUptoDate`) avant le repli sur B612 Mono (une police installée pendant que Pupitre tourne est prise sans redémarrer).
 
-- [ ] **Step 1 : Tests** : `polices_embarquees_toutes_presentes` (cinq familles enregistrées, chacune avec ses quatre styles et son texte OFL) ; `pupitre_polices_liste` (contient « B612 Mono (fournie avec Pupitre) » et « IBM Plex Mono (fournie avec Pupitre) », code 0) ; `nouvelle_police_sans_redemarrer` (police copiée dans le `~/.local/share/fonts` de test après le démarrage, `police = "<elle> 11"` → appliquée, pas de repli) ; `.deb` : `construire-deb.sh` liste les trois nouvelles licences dans `copyright` (lintian sans erreur).
-- [ ] **Step 2 :** échec. **Step 3 :** télécharger les polices officielles (à la construction seulement), implémenter. **Step 4 :** tests verts.
-- [ ] **Step 5 : Commit** `feat: polices IBM Plex Mono, Nordwand Mono, Ioskeley Mono ; pupitre polices`.
+- [x] **Step 1 : Tests** : `polices_embarquees_toutes_presentes` (cinq familles enregistrées, chacune avec ses quatre styles et son texte OFL) ; `pupitre_polices_liste` (contient « B612 Mono (fournie avec Pupitre) » et « IBM Plex Mono (fournie avec Pupitre) », code 0) ; `nouvelle_police_sans_redemarrer` (police copiée dans le `~/.local/share/fonts` de test après le démarrage, `police = "<elle> 11"` → appliquée, pas de repli) ; `.deb` : `construire-deb.sh` liste les trois nouvelles licences dans `copyright` (lintian sans erreur).
+- [x] **Step 2 :** échec. **Step 3 :** télécharger les polices officielles (à la construction seulement), implémenter. **Step 4 :** tests verts.
+- [x] **Step 5 : Commit** `feat: polices IBM Plex Mono, Nordwand Mono, Ioskeley Mono ; pupitre polices`.
 
 ---
 
@@ -170,9 +170,9 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Règles :** valeur invalide → défaut gardé pour cette action, message persistant avec la ligne ; deux actions sur la même combinaison → les deux gardent leur défaut, message nommant les deux ; Ctrl+Tab, Ctrl+Maj+Tab (sortir du terminal), Alt+1…9 et Ctrl+PgSuiv/PgPréc ne sont pas modifiables (accessibilité : toujours disponibles) ; Tab, F1, F10 ne peuvent pas être pris.
 
-- [ ] **Step 1 : Tests** : `analyser_cas` (« Ctrl+Maj+T », « maj+ctrl+t », « F11 », « Ctrl+Truc » → erreur) ; `raccourci_remplace` ; `raccourci_vide_desactive` ; `raccourci_invalide_garde_le_defaut` ; `conflit_signale` ; `touches_reservees_refusees` (Tab, F1, F10, Ctrl+Tab) ; `dvorak_touche_physique` (combinaison configurée reconnue par son code matériel) ; `raccourcis_de_l_aide_conformes` (existant) toujours vert.
-- [ ] **Step 2 :** échec. **Step 3 :** implémenter (le menu affiche les raccourcis en vigueur). **Step 4 :** tests verts.
-- [ ] **Step 5 : Commit** `feat(pupitre): raccourcis modifiables dans pupitre.toml`.
+- [x] **Step 1 : Tests** : `analyser_cas` (« Ctrl+Maj+T », « maj+ctrl+t », « F11 », « Ctrl+Truc » → erreur) ; `raccourci_remplace` ; `raccourci_vide_desactive` ; `raccourci_invalide_garde_le_defaut` ; `conflit_signale` ; `touches_reservees_refusees` (Tab, F1, F10, Ctrl+Tab) ; `dvorak_touche_physique` (combinaison configurée reconnue par son code matériel) ; `raccourcis_de_l_aide_conformes` (existant) toujours vert.
+- [x] **Step 2 :** échec. **Step 3 :** implémenter (le menu affiche les raccourcis en vigueur). **Step 4 :** tests verts.
+- [x] **Step 5 : Commit** `feat(pupitre): raccourcis modifiables dans pupitre.toml`.
 
 ---
 
@@ -187,9 +187,9 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Bouton « + »** (choix 6) : dans la barre d'onglets, à gauche du bouton de menu ; nom accessible « Nouvel onglet », infobulle « Nouvel onglet (Ctrl+Maj+T) » (raccourci en vigueur), atteint par Ctrl+Tab ; même action que `win.nouvel-onglet`.
 
-- [ ] **Step 1 : Tests** : CLI `version_courte_et_longue` (`-v` et `--version` → `pupitre 0.1.0\n`, code 0) ; graphiques : `apropos_contenu` (version, site, licence, section « Polices » avec les cinq familles), `apropos_unique`, `bouton_nouvel_onglet` (nom accessible, clic → un onglet de plus, même shell que l'onglet actif).
-- [ ] **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** tests verts.
-- [ ] **Step 5 : Commit** `feat(pupitre): À propos, pupitre -v, bouton de nouvel onglet`.
+- [x] **Step 1 : Tests** : CLI `version_courte_et_longue` (`-v` et `--version` → `pupitre 0.1.0\n`, code 0) ; graphiques : `apropos_contenu` (version, site, licence, section « Polices » avec les cinq familles), `apropos_unique`, `bouton_nouvel_onglet` (nom accessible, clic → un onglet de plus, même shell que l'onglet actif).
+- [x] **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** tests verts.
+- [x] **Step 5 : Commit** `feat(pupitre): À propos, pupitre -v, bouton de nouvel onglet`.
 
 ---
 
@@ -203,9 +203,9 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Fenêtre « Réglages de Pupitre »** : une colonne de champs, chacun avec son étiquette (relation `labelled-by`) : police (liste des polices à chasse fixe) et taille (6 à 72) ; thème (système, sombre, clair, contraste élevé sombre, contraste élevé clair) ; shell (shell de connexion, shells installés) ; invite (Starship, celle du shell) ; annonce de fin de commande ; copie à la sélection ; bandeau clavier ; les six cases de `[notifications]`. **Chaque changement est enregistré aussitôt** (choix 3) et appliqué par le rechargement à chaud ; message bref « Enregistré. ». Fichier invalide à l'ouverture : la fenêtre s'ouvre en lecture seule avec le message « pupitre.toml contient une erreur (ligne N) : corrigez-la d'abord. » et aucun champ modifiable. Échap ferme ; ordre de tabulation = ordre visuel. Raccourcis : pas de champ dans cette fenêtre (modifiables dans le fichier, Task 6).
 
-- [ ] **Step 1 : Tests** : `reglage_garde_les_commentaires` (fichier par défaut, `theme` changé → seul le texte de la valeur change, octet pour octet ailleurs) ; `cle_absente_ajoutee` ; `table_notifications_creee` ; `cles_inconnues_gardees` ; `fichier_invalide_pas_d_ecriture` ; `sauvegarde_bak` ; graphiques : `reglages_champs_etiquetes` (chaque champ a un nom accessible), `changement_applique` (thème changé dans la fenêtre → fond du terminal changé en moins de 1 s), `fichier_invalide_lecture_seule`, `reglages_unique`, `echap_ferme`.
-- [ ] **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** tests verts (X11, Wayland).
-- [ ] **Step 5 : Commit** `feat(pupitre): fenêtre de réglages (pupitre.toml, commentaires gardés)`.
+- [x] **Step 1 : Tests** : `reglage_garde_les_commentaires` (fichier par défaut, `theme` changé → seul le texte de la valeur change, octet pour octet ailleurs) ; `cle_absente_ajoutee` ; `table_notifications_creee` ; `cles_inconnues_gardees` ; `fichier_invalide_pas_d_ecriture` ; `sauvegarde_bak` ; graphiques : `reglages_champs_etiquetes` (chaque champ a un nom accessible), `changement_applique` (thème changé dans la fenêtre → fond du terminal changé en moins de 1 s), `fichier_invalide_lecture_seule`, `reglages_unique`, `echap_ferme`.
+- [x] **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** tests verts (X11, Wayland).
+- [x] **Step 5 : Commit** `feat(pupitre): fenêtre de réglages (pupitre.toml, commentaires gardés)`.
 
 ---
 
@@ -216,8 +216,8 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 - M7 : `entrees_menu` calculé une fois par relecture de configuration (pas une fois par fenêtre) et sur un fil à part ; le menu garde ses entrées précédentes en attendant. Test : `menu_refait_une_fois_par_relecture`.
 - N4 : `Onglet::reouverture_en_cours` ; une seconde Entrée sur un onglet terminé pendant une réouverture est ignorée. Test : `deux_entrees_un_seul_shell` (le fond ne compte qu'une session de plus).
 
-- [ ] **Step 1 :** tests. **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** verts.
-- [ ] **Step 5 : Commit** `fix(pupitre): restes de l'étape 3 (recherche des shells hors du fil GTK, double réouverture)`.
+- [x] **Step 1 :** tests. **Step 2 :** échec. **Step 3 :** implémenter. **Step 4 :** verts.
+- [x] **Step 5 : Commit** `fix(pupitre): restes de l'étape 3 (recherche des shells hors du fil GTK, double réouverture)`.
 
 ---
 
@@ -225,21 +225,21 @@ L'indicateur s'efface quand l'onglet devient actif ; son texte accessible suit l
 
 **Files :** Modify: `tests/a11y/orca/scenario.py`, `docs/orca-liste-de-controle.md`, `tests/isolement/verifier.py`, `tests/vm/commun.sh`.
 
-- [ ] **Step 1 : Orca (automatisé, Orca muet)** : 22 — `printf '\e]52;c;QUJD\a'` → Orca dit « Un programme a copié 3 caractères » ; 23 — dans un onglet caché, `sleep 2; printf '\e]9;fini\a'`, revenir au premier onglet, Ctrl+Tab jusqu'aux onglets → Orca lit « …, notification » ; 24 — menu ▸ Réglages… → Orca dit « Réglages de Pupitre » puis le premier champ avec son étiquette ; Tab → champ suivant ; 25 — menu ▸ « À propos de Pupitre » → version lue ; 26 — bouton « + » atteint par Ctrl+Tab, lu « Nouvel onglet bouton ». 26/26 trois fois de suite.
-- [ ] **Step 2 : Isolement** : session type avec copie OSC 52 et réglage changé dans la fenêtre → aucune écriture hors des dossiers de Pupitre (`pupitre.toml.bak` compris), aucune connexion réseau.
-- [ ] **Step 3 : VM** : `tests/vm/commun.sh` gagne « bulle de fin de commande » (fenêtre non active, `sleep 11` → notification reçue par le démon du bureau) et « disposition lue » (bandeau non vide). Sway, GNOME, KDE → 17/17 chacun.
-- [ ] **Step 4 : Commit** `test(a11y): notifications, réglages, À propos, bouton +, essais en VM`.
+- [x] **Step 1 : Orca (automatisé, Orca muet)** : 22 — `printf '\e]52;c;QUJD\a'` → Orca dit « Un programme a copié 3 caractères » ; 23 — dans un onglet caché, `sleep 2; printf '\e]9;fini\a'`, revenir au premier onglet, Ctrl+Tab jusqu'aux onglets → Orca lit « …, notification » ; 24 — menu ▸ Réglages… → Orca dit « Réglages de Pupitre » puis le premier champ avec son étiquette ; Tab → champ suivant ; 25 — menu ▸ « À propos de Pupitre » → version lue ; 26 — bouton « + » atteint par Ctrl+Tab, lu « Nouvel onglet bouton ». 26/26 trois fois de suite.
+- [x] **Step 2 : Isolement** : session type avec copie OSC 52 et réglage changé dans la fenêtre → aucune écriture hors des dossiers de Pupitre (`pupitre.toml.bak` compris), aucune connexion réseau.
+- [x] **Step 3 : VM** : `tests/vm/commun.sh` gagne « bulle de fin de commande » (fenêtre non active, `sleep 11` → notification reçue par le démon du bureau) et « disposition lue » (bandeau non vide). Sway, GNOME, KDE → 17/17 chacun.
+- [x] **Step 4 : Commit** `test(a11y): notifications, réglages, À propos, bouton +, essais en VM`.
 
 ---
 
 ### Task 11 : Vérification de fin d'étape
 
-- [ ] **Step 1 :** `cargo clippy --workspace --all-targets -- -D warnings` → 0 ; `cargo fmt --check`.
-- [ ] **Step 2 :** `scripts/test-x11.sh --no-fail-fast` et `scripts/test-wayland.sh --no-fail-fast` → tout passe (machine peu chargée ; relancer une fois un échec connu pour être sensible à la charge et le signaler).
-- [ ] **Step 3 :** fuzzing `trame` et `marques`, 5 min chacun → aucun plantage.
-- [ ] **Step 4 :** `scripts/verifier-isolement.sh` → conforme ; `scripts/test-orca.sh` → 26/26 ; VM Sway, GNOME, KDE → 17/17 ; `scripts/construire-deb.sh` puis installation sur Debian 13 neuve (Docker) : `pupitre -v`, `pupitre polices`.
-- [ ] **Step 5 : Essai sur le poste du porteur** (3 minutes, rien à écouter) : changer de disposition (le bandeau suit) ; menu ▸ Réglages… → choisir « contraste élevé sombre » (appliqué aussitôt), puis ouvrir `pupitre.toml` (commentaires toujours là) ; `sleep 12` dans un onglet, passer dans une autre application → bulle ; `printf '\e]52;c;QUJD\a'` puis coller ailleurs → « ABC » ; menu ▸ « À propos » ; `pupitre -v` ; bouton « + ».
-- [ ] **Step 6 :** consigner dans `docs/verifications/etape-4.md`, cocher le plan, mettre à jour `suivi-tokens.md`, commit `docs: vérifications de l'étape 4` ; puis relecture finale indépendante de l'étape.
+- [x] **Step 1 :** `cargo clippy --workspace --all-targets -- -D warnings` → 0 ; `cargo fmt --check`.
+- [x] **Step 2 :** `scripts/test-x11.sh --no-fail-fast` et `scripts/test-wayland.sh --no-fail-fast` → tout passe (machine peu chargée ; relancer une fois un échec connu pour être sensible à la charge et le signaler).
+- [x] **Step 3 :** fuzzing `trame` et `marques`, 5 min chacun → aucun plantage.
+- [x] **Step 4 :** `scripts/verifier-isolement.sh` → conforme ; `scripts/test-orca.sh` → 26/26 ; VM Sway, GNOME, KDE → 17/17 ; `scripts/construire-deb.sh` puis installation sur Debian 13 neuve (Docker) : `pupitre -v`, `pupitre polices`.
+- [x] **Step 5 : Essai sur le poste du porteur** (3 minutes, rien à écouter) : changer de disposition (le bandeau suit) ; menu ▸ Réglages… → choisir « contraste élevé sombre » (appliqué aussitôt), puis ouvrir `pupitre.toml` (commentaires toujours là) ; `sleep 12` dans un onglet, passer dans une autre application → bulle ; `printf '\e]52;c;QUJD\a'` puis coller ailleurs → « ABC » ; menu ▸ « À propos » ; `pupitre -v` ; bouton « + ».
+- [x] **Step 6 :** consigner dans `docs/verifications/etape-4.md`, cocher le plan, mettre à jour `suivi-tokens.md`, commit `docs: vérifications de l'étape 4` ; puis relecture finale indépendante de l'étape.
 
 ---
 

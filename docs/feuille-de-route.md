@@ -1,6 +1,6 @@
 # Pupitre — feuille de route
 
-*État au 2026-11-27. Rassemble ce qui est prévu pour toutes les versions, d'après la conception
+*État au 2026-12-13. Rassemble ce qui est prévu pour toutes les versions, d'après la conception
 (`docs/conception/2026-10-25-pupitre-conception.md`), les plans des étapes (`docs/plans/`), les
 vérifications (`docs/verifications/`) et les demandes du porteur. En cas de désaccord, la
 conception et les plans font foi.*
@@ -51,8 +51,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 | 7 | « À propos », `pupitre -v`, bouton « + » (nouvel onglet) | ✅ |
 | 8 | Fenêtre de réglages (écrit `pupitre.toml` en gardant ses commentaires) | ✅ |
 | 9 | Restes de l'étape 3 : M7 (recherche des shells hors du fil GTK), N4 (double Entrée) | ✅ |
-| 10 | Orca 27/27 (2026-12-12), isolement, VM Sway / GNOME / KDE | ✅ |
-| 11 | Vérification de fin d'étape | 🔶 |
+| 10 | Orca 27/27, isolement conforme, VM Sway / GNOME / KDE (2026-12-13) | ✅ |
+| 11 | Vérification de fin d'étape (`docs/verifications/etape-4.md`) | ✅ |
 
 **Reste à faire pour clore l'étape 4**
 
@@ -61,27 +61,29 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   hauteur, le terminal restait à 24 lignes même fenêtre agrandie. Corrigé, test
   `terminal_remplit_la_page_agrandie`. Dernière ligne de nano coupée : même cause, vérifié
   chez le porteur le même jour.
-- ⏳ Relancer les VM (le contrôle de l'indicateur de disposition a changé).
-- ⏳ Relecture finale indépendante (≈ 30 remarques mineures différées), corrections, Orca 27/27 (corriger l'échec 25 : Orca lit « À propos onglet de page », cause probable `966b1fb`).
-- ⏳ `docs/verifications/etape-4.md`, plan coché, `suivi-tokens.md`.
+- ✅ VM (2026-12-13) : Sway 16/16 + 1 sans objet, GNOME 17/17, KDE 17/17.
+- ✅ Relecture finale indépendante et relecture des corrections (2026-12-12) ; corrections faites
+  (`ssh -G`, Réglages, fontconfig, balisage des bulles) ; Orca 27/27 (l'échec 25 venait du
+  scénario).
+- ✅ Luciole Mono police par défaut (décidé par le porteur le 2026-12-12).
+- ✅ `docs/verifications/etape-4.md`, plan coché, `suivi-tokens.md` (2026-12-13).
 - ⏳ Publier `0.4.0` (`docs/versions.md` : `CHANGELOG.md` daté, étiquette `v0.4.0`).
 - ⏳ Fusion dans `main` (en intégrant `ddd8422`), paquet reconstruit et réinstallé ; envoi au
   dépôt distant seulement sur demande.
 
-**Décidé par le porteur le 2026-11-27, à faire dans l'étape 4** ⏳
+**Décidé par le porteur le 2026-11-27, fait dans l'étape 4** ✅
 
-- Menu : ignorer le pointeur tant qu'il n'a pas bougé (la souris posée sur le menu à son
+- ✅ Menu : ignorer le pointeur tant qu'il n'a pas bougé (la souris posée sur le menu à son
   ouverture ne doit plus déplacer le focus).
-- Orca muet au lancement : attendre l'inscription auprès du système d'accessibilité, puis
+- ✅ Orca muet au lancement : attendre l'inscription auprès du système d'accessibilité, puis
   annoncer la fenêtre.
-- Bouton « Ouvrir le fichier de configuration… » dans la fenêtre Réglages.
-- Bouton « + » placé juste à droite du dernier onglet (comme dans un navigateur).
+- ✅ Bouton « Ouvrir le fichier de configuration… » dans la fenêtre Réglages.
+- ✅ Bouton « + » placé juste à droite du dernier onglet (comme dans un navigateur).
 - ✅ **Indication de mode par onglet** (voir « Versions ultérieures », avancée dans l'étape 4) :
   root local, SSH et admin, sur quatre canaux ; codée, mesurée (aucun écart significatif au repos ni
   avec élévateur, 0,07 point au plus ; mesure du flux non concluante) et vérifiée par les suites (`docs/verifications/etape-4.md`).
-  ⏳ **Vérification réelle chez le porteur attendue** (`sudo -i` avec mot de passe, `sudo vim`,
-  `ssh` vers ses serveurs, `sudo -i` sur un serveur).
-- Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence (fait).
+  ✅ Vérifiée chez le porteur le 2026-12-09 (7 points sur 8 ; reste le coût processeur au passage).
+- ✅ Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence.
 
 ### Étape 5 — Traductions ⏳
 

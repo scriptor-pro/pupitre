@@ -2,8 +2,8 @@
 
 Machine : Debian 13 (trixie), GTK 4.18.6, VTE 0.80, Orca 48, écrans virtuels Xvfb (X11) et Weston
 sans écran (Wayland) ; poste du porteur : Xfce sous X11. Branche `worktree-etape4-plan`.
-Ce fichier est commencé avec l'indication de mode par onglet ; les autres tâches de l'étape
-seront consignées lors de la vérification de fin d'étape.
+L'indication de mode par onglet est consignée d'abord ; la vérification de fin d'étape (Task 11)
+suit, en fin de fichier.
 
 ## Indication de mode par onglet (SSH, ADMIN, ROOT) — 2026-11-27
 
@@ -148,3 +148,61 @@ automatisable). Cocher et dater chaque ligne.
   indicator` dans son `.nanorc`), pas Pupitre.*
 - [ ] Au passage : le coût processeur au repos et pendant une sortie abondante reste imperceptible
   (ventilateur, `top`).
+
+## Vérification de fin d'étape (Task 11) — 2026-12-12 et 13
+
+Branche à `44b75b1` (89 commits au-dessus de `main` = `ddd8422`, 113 fichiers, +15 206 / −454
+lignes). Machine du porteur chargée (Firefox, Xorg) : les essais sensibles à la charge ont été
+relancés au calme.
+
+| Vérification | Résultat |
+|---|---|
+| `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --check` | 0 avertissement (une boucle de `raccourcis.rs` corrigée, `4014d37`) ; formatage conforme |
+| `scripts/test-x11.sh --no-fail-fast` (`8241da4`) | 656 tests réussis, 1 échec : `raccourcis_lus_avec_leur_ligne` écrivait encore la police par défaut d'avant (B612 Mono) ; corrigé `24a10de`, `cargo test --workspace` sans affichage : 0 échec |
+| `scripts/test-wayland.sh --no-fail-fast` (`8241da4`) | 653 tests réussis, le même échec, même correction |
+| Fuzzing `trame` et `marques`, 5 min chacun | aucun plantage (≈ 860 000 entrées pour `marques`) |
+| `scripts/verifier-isolement.sh` | **conforme** au calme (charge ≈ 2,5) : aucune connexion réseau, aucune écriture hors des dossiers de Pupitre, phrase de passe nulle part, arrêt propre. Trois essais sous charge (4 à 7) échouaient : le script tape la phrase de passe après une pause fixe de 4 s (reste connu) |
+| `scripts/test-orca.sh` | **27/27** ; la vérification 25 échouait à cause du scénario seul (`bad7974`) |
+| VM Sway / GNOME / KDE (`scripts/vm.sh`, binaires de publication) | Sway 16/16 + 1 sans objet (indicateur de disposition caché : seul le clavier simulé existe), GNOME 17/17, KDE 17/17. Outillage corrigé (`44b75b1`) : terminal cherché jusqu'à la profondeur 16 de l'arbre AT-SPI (il est à la profondeur 9 depuis les cadres de l'étape) ; `arreter` vérifie que QEMU s'arrête |
+| Paquet `pupitre_0.4.0~git20261213.208.44b75b1-1_amd64.deb` sur Debian 13 neuve (Docker `debian:trixie`) | `apt install` : dépendances résolues ; `pupitre -v` donne la version ; `pupitre polices` : 6 polices fournies dont Luciole Mono ; `pupitre check` : code 0 ; licence CC-BY 4.0 de Luciole Mono et `copyright` présents. Lintian : 4 avertissements connus (pas de page de manuel, premier envoi) |
+| Essai sur le poste du porteur | 7/7 le 2026-11-27 (Task 11, étape 5) ; liste du mode : 7/8 le 2026-12-09 (« À faire chez le porteur » ci-dessus) |
+
+### Relectures
+
+- **Relecture finale indépendante** (Opus, `ddd8422..4014d37`) : aucun défaut critique ; un
+  important et deux mineurs à corriger, les ≈ 30 remarques différées triées.
+- **Relecture des corrections** (Opus, `4014d37..96a45ea`) : aucun défaut important ; cinq
+  mineurs (M1 à M4 corrigés, M5 facultatif laissé).
+
+### Corrigé pendant la clôture
+
+- `ssh -G` ne reçoit plus les options de journal de l'utilisateur (`-v`, `-y`, `-E fichier`),
+  qui écrivaient dans son journal (`6b6350e`).
+- Réglages : chaque champ de la police ne remplace que sa partie de `police` (taille décimale et
+  modification à la main conservées) ; demi-points ; taille entière lue « 11 » (`12b5af2`) ;
+  traverser le champ Taille au clavier n'écrit plus le fichier (`09d834d`).
+- fontconfig relu seulement si une police ou sa configuration change, par une empreinte à la
+  nanoseconde (`FcConfigUptoDate`, à la seconde, aurait manqué une police posée dans la même
+  seconde) (`b47b80d`), configuration personnelle créée après le démarrage comprise (`9dc67eb`).
+- Corps des bulles échappé quand le démon interprète le balisage (xfce4-notifyd : gras et liens
+  qu'un programme, même distant, pouvait y glisser) ; titre jamais échappé (`8241da4`).
+- Deux corrections « parked » du mode (`e9a1723`, `95634fe`).
+- **Luciole Mono** police par défaut et de secours, 11 pt (décision du porteur ; nom autorisé par
+  les auteurs de Luciole) ; licence CC-BY 4.0 jointe ; version 1.0.0 embarquée (`96a45ea`,
+  `caead6a`). Un build de débogage prend ses polices dans les sources avant le paquet installé.
+
+### Restes connus (acceptés pour la version 1)
+
+- Le coût processeur « au passage » chez le porteur n'est pas vérifié (dernière case ci-dessus) ;
+  la mesure sous Xvfb donnait moins d'un point.
+- `scripts/verifier-isolement.sh` avance par pauses fixes : il échoue sous forte charge.
+- La VM Sway exige un mot de passe pour `sudo` depuis la mesure du 27 novembre (voir
+  `mode-uid-reel.md`) ; la recréer pour revenir au `sudo` sans mot de passe.
+- M5 de la relecture des corrections : course théorique si une police est posée pendant la
+  relecture de fontconfig (vue au changement suivant).
+- Notifications : le ● apparaît aussi sur l'onglet affiché d'une fenêtre active ; une bulle part
+  si seule la fenêtre Réglages ou « À propos » est active.
+- Remarques mineures différées pendant l'étape et jugées acceptables par la relecture finale
+  (registres `.superpowers/sdd/2026-11-12-pupitre-etape-4/` et
+  `.superpowers/sdd/2026-11-27-indication-mode-onglet/`).
+
