@@ -207,6 +207,7 @@ connexions-enregistrement-impossible = Enregistrement impossible : { $erreur }
 
 fenetre-nom = Pupitre
 fenetre-titre = { $titre } — Pupitre
+fenetre-instance-test = (instance de test)
 onglet-titre-defaut = Terminal
 onglet-infobulle-cloche = { $titre } (cloche)
 onglet-nom-cloche = { $titre }, cloche

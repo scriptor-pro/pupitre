@@ -1662,7 +1662,7 @@ impl FenetrePupitre {
         let (largeur, hauteur) = taille_ouverture(largeur_ecran().unwrap_or(0));
         let fenetre = gtk::ApplicationWindow::builder()
             .application(app)
-            .title(tr("fenetre-nom"))
+            .title(marquer_essai(tr("fenetre-nom")))
             .default_width(largeur)
             .default_height(hauteur)
             .build();
@@ -3067,7 +3067,21 @@ fn nom_avec_cloche(titre: &str) -> String {
 
 /// Titre de la fenêtre : celui de l'onglet courant, suivi du nom de l'application.
 fn titre_fenetre(titre: &str) -> String {
-    ta("fenetre-titre", &[("titre", ArgI18n::from(titre))])
+    marquer_essai(ta("fenetre-titre", &[("titre", ArgI18n::from(titre))]))
+}
+
+/// Ajoute « (instance de test) » au titre d'un binaire lancé depuis `target/` (compilé
+/// dans le dépôt, pas installé), pour ne pas le confondre avec le Pupitre habituel.
+fn marquer_essai(titre: String) -> String {
+    thread_local! {
+        static ESSAI: bool = std::env::current_exe()
+            .is_ok_and(|c| c.components().any(|p| p.as_os_str() == "target"));
+    }
+    if ESSAI.with(|e| *e) {
+        format!("{titre} {}", tr("fenetre-instance-test"))
+    } else {
+        titre
+    }
 }
 
 /// Met à jour la description accessible du carnet : « essai, onglet 2 sur 3 », suivie
