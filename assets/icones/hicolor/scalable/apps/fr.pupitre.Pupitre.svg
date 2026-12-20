@@ -3,16 +3,17 @@
 <!-- Icône de Pupitre : un pupitre dont la silhouette forme la lettre π.
      Le plateau incliné (avec son rebord qui retient la partition) est la barre du π,
      les deux pieds sont ses jambages.
-     Couleurs : orange profond #B83D00, blanc cassé #F5EFE4.
-     Contraste entre les deux : 4,95:1 (WCAG 1.4.11 et RGAA 3.3 : 3:1 minimum).
-     Le liseré blanc cassé détache l'icône sur un fond sombre (orange seul : 2,5:1 sur #2B2B2B). -->
+     Couleurs : orange fluo #FF6A00 (motif et liseré), gris anthracite #2E2E2E (fond).
+     Motif sur fond : 4,73:1 (WCAG 1.4.11 et RGAA 3.3 : 3:1 minimum).
+     Le liseré orange détache l'icône sur un bureau sombre (5,81:1 sur #1E1E1E) ;
+     sur un bureau clair, c'est le fond gris qui la détache (13,58:1 sur #FFFFFF). -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"
      role="img" aria-labelledby="titre">
   <title id="titre">Pupitre</title>
   <!-- Fond et liseré -->
-  <rect x="10" y="10" width="236" height="236" rx="52" fill="#B83D00"
-        stroke="#F5EFE4" stroke-width="8"/>
-  <g fill="#F5EFE4" stroke="#F5EFE4" stroke-linejoin="round" stroke-linecap="round">
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="#2E2E2E"
+        stroke="#FF6A00" stroke-width="8"/>
+  <g fill="#FF6A00" stroke="#FF6A00" stroke-linejoin="round" stroke-linecap="round">
     <!-- Plateau incliné (barre du π), plus haut à droite -->
     <polygon points="50,112 208,76 208,104 50,140" stroke-width="8"/>
     <!-- Rebord du plateau, qui retient la partition -->
