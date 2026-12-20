@@ -96,7 +96,10 @@ pub fn animations_actives() -> bool {
     gtk::Settings::default().is_none_or(|r| r.is_gtk_enable_animations())
 }
 
-/// Style du flash de la cloche, installé une fois pour l'affichage.
+/// Classe CSS du bouton « × » de la tête d'un onglet.
+pub const CLASSE_FERMER_ONGLET: &str = "fermer-onglet";
+
+/// Style du flash de la cloche et du « × » des onglets, installé une fois pour l'affichage.
 fn installer_style() {
     thread_local! {
         static FAIT: Cell<bool> = const { Cell::new(false) };
@@ -106,7 +109,12 @@ fn installer_style() {
     }
     if let Some(affichage) = gdk::Display::default() {
         let css = gtk::CssProvider::new();
-        css.load_from_string(&format!(".{CLASSE_FLASH} {{ filter: invert(100%); }}"));
+        // Le thème GTK atténue le « × » au repos (≈ 2,5:1) : couleur pleine du titre, pour le
+        // contraste non textuel de 3:1 (WCAG 1.4.11, RGAA 3.3).
+        css.load_from_string(&format!(
+            ".{CLASSE_FLASH} {{ filter: invert(100%); }}\n\
+             .{CLASSE_FERMER_ONGLET} {{ color: inherit; opacity: 1; }}"
+        ));
         gtk::style_context_add_provider_for_display(
             &affichage,
             &css,

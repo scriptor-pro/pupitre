@@ -79,6 +79,7 @@ fn main() {
         fermeture_occupee(&pupitre, &temoin)
     });
     ex.lancer("exit_ferme_l_onglet", || exit_ferme(&pupitre));
+    ex.lancer("croix_ferme_son_onglet", || croix_ferme(&pupitre));
     ex.lancer("fermeture_en_arriere_plan_annoncee", || {
         fermeture_en_arriere_plan(&pupitre)
     });
@@ -443,6 +444,32 @@ fn exit_ferme(p: &Rc<Pupitre>) -> Resultat {
     verifier(!f.onglets().iter().any(|x| Rc::ptr_eq(x, &o)), || {
         "l'onglet fermé est encore là".into()
     })
+}
+
+/// Le « × » d'un onglet non affiché ferme cet onglet-là, pas l'onglet affiché.
+fn croix_ferme(p: &Rc<Pupitre>) -> Resultat {
+    let f = fenetres_visibles(p)[0].clone();
+    let avant = f.onglets().len();
+    let cible = f.onglet_actif().ok_or("aucun onglet actif")?;
+    WidgetExt::activate_action(f.fenetre(), "win.nouvel-onglet", None)
+        .map_err(|e| e.to_string())?;
+    let ok = attendre(Duration::from_secs(10), || f.onglets().len() == avant + 1);
+    verifier(ok, || "pas de nouvel onglet".into())?;
+    let affiche = f.onglet_actif().ok_or("aucun onglet actif")?;
+    let croix = f
+        .carnet()
+        .tab_label(&cible.widget())
+        .and_then(|t| t.last_child())
+        .and_downcast::<gtk::Button>()
+        .ok_or("pas de bouton × dans la tête de l'onglet")?;
+    croix.emit_clicked();
+    let ok = attendre(Duration::from_secs(5), || f.onglets().len() == avant);
+    verifier(ok, || format!("{} onglet(s) après ×", f.onglets().len()))?;
+    verifier(
+        f.onglets().iter().any(|x| Rc::ptr_eq(x, &affiche))
+            && !f.onglets().iter().any(|x| Rc::ptr_eq(x, &cible)),
+        || "le × n'a pas fermé le bon onglet".into(),
+    )
 }
 
 /// Un onglet non affiché dont le shell se termine : il se ferme, et c'est annoncé (le nombre

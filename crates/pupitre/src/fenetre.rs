@@ -2524,6 +2524,23 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
     let tete = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     tete.append(&etiquette);
     tete.append(&entree);
+    // « × » pour la souris seulement : hors du clavier et de l'arbre accessible, sinon son nom
+    // s'ajouterait à celui de l'onglet lu par Orca. Ctrl+Maj+W et le menu de l'onglet y pourvoient.
+    let fermer = gtk::Button::builder()
+        .icon_name("window-close-symbolic")
+        .has_tooltip(true)
+        .focusable(false)
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build();
+    // Infobulle à la demande : `tooltip-text` servirait de nom accessible de repli.
+    fermer.connect_query_tooltip(|_, _, _, _, bulle| {
+        bulle.set_text(Some(&tr("menu-fermer-onglet")));
+        true
+    });
+    fermer.add_css_class("flat");
+    fermer.add_css_class("circular");
+    fermer.add_css_class(crate::terminal::CLASSE_FERMER_ONGLET);
+    tete.append(&fermer);
 
     let page = gtk::Box::new(gtk::Orientation::Vertical, 0);
     page.append(terminal.widget());
@@ -2649,6 +2666,16 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         }
     });
     o.tete.add_controller(clic);
+
+    // « × » : rend l'onglet actif puis passe par `win.fermer-onglet` (confirmation si occupé).
+    let faible = Rc::downgrade(&o);
+    fermer.connect_clicked(move |b| {
+        let Some(o) = faible.upgrade() else { return };
+        if let Some(c) = o.carnet() {
+            c.set_current_page(c.page_num(&o.widget()));
+        }
+        let _ = b.activate_action("win.fermer-onglet", None);
+    });
 
     // Shell terminé : Entrée en ouvre un nouveau dans le même onglet.
     let entree_terminal = gtk::EventControllerKey::new();
