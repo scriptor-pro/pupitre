@@ -85,6 +85,25 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   ✅ Vérifiée chez le porteur le 2026-12-09 (7 points sur 8 ; reste le coût processeur au passage).
 - ✅ Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence.
 
+### Depuis 0.4.0 (version de travail 0.5.0) 🔶
+
+- ✅ Bouton « × » sur chaque onglet (`f31bea1`) ; « (instance de test) » dans le titre d'un
+  binaire de `target/` (`9a4d7c2`) ; icône orange fluo sur gris (`7281ebf`).
+- ✅ Onglet actif : trait, fond du terminal et drapeau ⚑ ; symbole ADMIN ⚙ (`fa29f2d`).
+- ✅ Couper et menu contextuel du terminal (`94c9c48`). Refus si le texte sélectionné figure
+  plusieurs fois dans la commande (VTE ne donne pas les bornes de la sélection).
+
+**À faire : non vérifié au 2026-12-23** (seuls `gui_clavier` sous X11 et les tests unitaires de
+`pupitre` ont été lancés pour Couper ; `gui_mode` et `gui_onglets` sous X11 pour l'onglet actif)
+
+- ⏳ Couper sous Wayland (`gui_clavier`).
+- ⏳ Couper sur une sélection faite par Rechercher (seule voie de sélection au clavier et avec
+  Orca) : à essayer, et ajouter un test si cela marche.
+- ⏳ Annonces d'Orca : refus de Couper (« Couper ne marche que… »), menu contextuel du terminal,
+  onglet actif (le drapeau ⚑ ne doit pas être lu) ; essais automatisés (`scripts/test-orca.sh`).
+- ⏳ Suites complètes `scripts/test-x11.sh` et `scripts/test-wayland.sh`.
+- ⏳ Paquet `0.5.0~git20261223.219.27cfda8` construit et installé, essai réel chez le porteur.
+
 ### Étape 5 — Traductions ⏳
 
 - Anglais, espagnol, italien, allemand, néerlandais.
@@ -119,7 +138,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - **Aide-mémoire de commandes** [décidé] : panneau d'exemples tirés des *tldr pages* stockées sur
   la machine ; téléchargement et mises à jour sur action explicite ; aucun service en ligne
   interrogé à chaque recherche.
-- **Menu contextuel** (clic droit) dans le terminal [idée du porteur, 2026-11-26].
+- ✅ **Menu contextuel** (clic droit) dans le terminal [idée du porteur, 2026-11-26] : fait le
+  2026-12-23 (voir « Depuis 0.4.0 »).
 - **Ajustement automatique du contraste** des couleurs exactes (truecolor) envoyées par les
   programmes.
 - **Assistant IA local** : piste future (un assistant en ligne est exclu).
