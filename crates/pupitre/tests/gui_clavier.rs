@@ -85,6 +85,13 @@ fn main() {
         println!("test selection_a_la_souris_copiee ... ignoré (xdotool : X11 seulement)");
     }
     ex.lancer("coller_envoie_au_shell", || coller(&f));
+    if x11 {
+        ex.lancer("couper_dans_la_commande", || couper(&f));
+    } else {
+        println!("test couper_dans_la_commande ... ignoré (xdotool : X11 seulement)");
+    }
+    ex.lancer("couper_hors_commande_refuse", || couper_hors_commande(&f));
+    ex.lancer("menu_contextuel_du_terminal", || menu_contextuel(&f));
     ex.lancer("cloches_rapprochees_limitees", || cloches(&f));
     ex.lancer("lien_non_ouvert_sans_ctrl", || lien(&f));
     ex.lancer("animations_reduites", || animations_reduites(&f));
@@ -476,6 +483,186 @@ fn coller(f: &FenetrePupitre) -> Resultat {
     verifier(ok, || {
         format!("collage non reçu par le shell : {:?}", texte(&o))
     })
+}
+
+/// Sélectionne la seule occurrence de `motif` à l'écran, comme le fait la recherche.
+fn selectionner(t: &vte4::Terminal, motif: &str) -> Resultat {
+    const PCRE2_UTF: u32 = 0x0008_0000;
+    const PCRE2_MULTILINE: u32 = 0x0000_0400;
+    t.unselect_all();
+    let re =
+        vte4::Regex::for_search(motif, PCRE2_UTF | PCRE2_MULTILINE).map_err(|e| e.to_string())?;
+    t.search_set_regex(Some(&re), 0);
+    t.search_set_wrap_around(true);
+    t.search_find_previous();
+    patienter(Duration::from_millis(100));
+    let sel = t
+        .text_selected(vte4::Format::Text)
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    t.search_set_regex(None, 0);
+    verifier(sel == motif, || {
+        format!("sélection {sel:?} au lieu de {motif:?}")
+    })
+}
+
+/// Double-clic réel (xdotool) au milieu du mot `mot` de la ligne du curseur : VTE sélectionne
+/// le mot. Cellules d'un caractère supposées.
+fn double_clic_sur(t: &vte4::Terminal, mot: &str) -> Resultat {
+    // Ligne de l'écran visible (les rangs de VTE comptent aussi l'historique).
+    let ecran = t
+        .text_format(vte4::Format::Text)
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+    let (ligne, texte_ligne) = ecran
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| l.contains(mot))
+        .last()
+        .map(|(i, l)| (i, l.to_string()))
+        .ok_or("mot absent de l'écran")?;
+    let octet = texte_ligne
+        .find(mot)
+        .ok_or("mot absent de la ligne du curseur")?;
+    let col = texte_ligne[..octet].chars().count() as f64 + mot.chars().count() as f64 / 2.0;
+    let (cw, ch) = (t.char_width() as f64, t.char_height() as f64);
+    // Marges intérieures supposées égales de chaque côté.
+    let mx = (t.width() as f64 - t.column_count() as f64 * cw) / 2.0;
+    let my = (t.height() as f64 - t.row_count() as f64 * ch) / 2.0;
+    let x = mx + col * cw;
+    let y = my + (ligne as f64 + 0.5) * ch;
+    let racine = t.root().ok_or("terminal sans fenêtre")?;
+    let p = t
+        .compute_point(&racine, &gtk::graphene::Point::new(x as f32, y as f32))
+        .ok_or("position du terminal")?;
+    let pid = std::process::id().to_string();
+    let fenetre = Command::new("xdotool")
+        .args(["search", "--onlyvisible", "--pid", &pid])
+        .output()
+        .ok()
+        .and_then(|s| String::from_utf8(s.stdout).ok())
+        .and_then(|s| s.lines().next().map(str::to_owned))
+        .unwrap_or_default();
+    // La fenêtre X inclut l'ombre des décorations côté client, hors du repère de la racine.
+    let (dx, dy) = t
+        .native()
+        .map(|n| n.surface_transform())
+        .unwrap_or((0.0, 0.0));
+    let (px, py) = (
+        (p.x() as f64 + dx).round().to_string(),
+        (p.y() as f64 + dy).round().to_string(),
+    );
+    let ok = Command::new("xdotool")
+        .args([
+            "mousemove",
+            "--window",
+            &fenetre,
+            &px,
+            &py,
+            "click",
+            "--repeat",
+            "2",
+            "1",
+        ])
+        .status()
+        .is_ok_and(|s| s.success());
+    verifier(ok, || "xdotool".into())?;
+    let ok = attendre(Duration::from_secs(2), || {
+        t.text_selected(vte4::Format::Text)
+            .is_some_and(|s| s == mot)
+    });
+    verifier(ok, || {
+        format!(
+            "sélection {:?} au lieu de {mot:?}",
+            t.text_selected(vte4::Format::Text)
+        )
+    })
+}
+
+/// Couper un mot de la commande tapée, sélectionné au double-clic (curseur au milieu,
+/// caractères accentués) : le presse-papiers le reçoit et le shell exécute la commande sans lui.
+fn couper(f: &FenetrePupitre) -> Resultat {
+    let o = actif(f);
+    let t = o.terminal().terminal().clone();
+    verifier(executer(&o, "clear; echo pret-$((3*3))", "pret-9"), || {
+        "shell".into()
+    })?;
+    f.fenetre().present();
+    t.feed_child("echo début é COUPÉ après fin".as_bytes());
+    let ok = attendre(Duration::from_secs(5), || texte(&o).contains("après fin"));
+    verifier(ok, || format!("saisie non affichée : {:?}", texte(&o)))?;
+    // Curseur ramené de 4 caractères : il n'est plus en fin de ligne.
+    t.feed_child(b"\x1b[D\x1b[D\x1b[D\x1b[D");
+    patienter(Duration::from_millis(300));
+    t.clipboard().set_text("temoin-couper");
+    double_clic_sur(&t, "COUPÉ")?;
+    WidgetExt::activate_action(f.fenetre(), "win.couper", None).map_err(|e| e.to_string())?;
+    patienter(Duration::from_millis(300));
+    let pp = lire_presse_papiers(&t);
+    verifier(pp == "COUPÉ", || format!("presse-papiers : {pp:?}"))?;
+    t.feed_child(b"\n");
+    let ok = attendre(Duration::from_secs(5), || {
+        texte(&o).contains("\ndébut é après fin")
+    });
+    verifier(ok, || format!("commande après Couper : {:?}", texte(&o)))
+}
+
+/// Sélection dans la sortie d'une commande (pas dans la saisie) : rien n'est effacé ni copié.
+fn couper_hors_commande(f: &FenetrePupitre) -> Resultat {
+    let o = actif(f);
+    let t = o.terminal().terminal().clone();
+    verifier(
+        executer(&o, "clear; echo sortie-$((4*4))-ICI", "sortie-16-ICI"),
+        || "shell".into(),
+    )?;
+    t.clipboard().set_text("intact");
+    t.feed_child(b"echo garde-tout");
+    let ok = attendre(Duration::from_secs(5), || texte(&o).contains("garde-tout"));
+    verifier(ok, || "saisie non affichée".into())?;
+    selectionner(&t, "16-ICI")?;
+    WidgetExt::activate_action(f.fenetre(), "win.couper", None).map_err(|e| e.to_string())?;
+    patienter(Duration::from_millis(300));
+    let pp = lire_presse_papiers(&t);
+    verifier(pp == "intact", || format!("presse-papiers changé : {pp:?}"))?;
+    t.unselect_all();
+    t.feed_child(b"\n");
+    let ok = attendre(Duration::from_secs(5), || {
+        texte(&o).contains("\ngarde-tout")
+    });
+    verifier(ok, || format!("commande modifiée : {:?}", texte(&o)))
+}
+
+/// Le menu du clic droit propose Couper, Copier, Coller et Rechercher, reliés à des actions
+/// qui existent dans la fenêtre.
+fn menu_contextuel(f: &FenetrePupitre) -> Resultat {
+    let o = actif(f);
+    let menu = o
+        .terminal()
+        .terminal()
+        .context_menu()
+        .and_downcast::<gtk::PopoverMenu>()
+        .ok_or("pas de menu contextuel")?;
+    let modele = menu.menu_model().ok_or("menu sans modèle")?;
+    let mut vus = Vec::new();
+    for i in 0..modele.n_items() {
+        let libelle = modele
+            .item_attribute_value(i, "label", None)
+            .and_then(|v| v.get::<String>())
+            .unwrap_or_default();
+        let action = modele
+            .item_attribute_value(i, "action", None)
+            .and_then(|v| v.get::<String>())
+            .unwrap_or_default();
+        let nom = action.strip_prefix("win.").unwrap_or(&action);
+        verifier(f.fenetre().lookup_action(nom).is_some(), || {
+            format!("« {libelle} » : action {action} absente")
+        })?;
+        vus.push(libelle);
+    }
+    verifier(
+        vus == ["Couper", "Copier", "Coller", "Rechercher…"],
+        || format!("entrées : {vus:?}"),
+    )
 }
 
 fn cloches(f: &FenetrePupitre) -> Resultat {

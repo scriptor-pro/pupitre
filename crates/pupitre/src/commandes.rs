@@ -354,6 +354,14 @@ impl MarquesOnglet {
         }
     }
 
+    /// Début de la commande en cours de saisie à l'invite (marque B), s'il y en a une.
+    pub fn debut_saisie(&self) -> Option<Pos> {
+        self.commandes
+            .back()
+            .filter(|c| c.en_saisie())
+            .and_then(|c| c.saisie)
+    }
+
     /// Début et fin du texte saisi de la commande `numero` : de la fin de l'invite (marque
     /// B, sinon début de la ligne de l'invite) jusqu'à l'exécution (marque C), à défaut le
     /// début de la commande suivante ; `None` : jusqu'au curseur.
@@ -1586,6 +1594,40 @@ impl Flux {
         }
     }
 
+    /// Commande tapée à l'invite, coupée au curseur : texte avant lui (depuis la marque B)
+    /// et après lui (jusqu'à la fin de la ligne logique, espaces de fin ôtés). `None` hors
+    /// invite, si VTE n'a pas encore tout lu, ou si le curseur n'est pas sur la commande.
+    /// shortcut: une invite de droite (zsh RPROMPT, fish) serait lue dans le texte d'après ;
+    /// à revoir si ces invites sont prises en charge.
+    pub fn saisie_autour_du_curseur(&self) -> Option<(String, String)> {
+        if self.ecran_alterne() || !self.a_jour() {
+            return None;
+        }
+        let debut = self.marques.borrow().debut_saisie()?;
+        let (col, ligne) = self.terminal.cursor_position();
+        if (ligne, col) < (debut.ligne, debut.col) || ligne > debut.ligne + LIGNES_LUES_MAX {
+            return None;
+        }
+        let lire = |l1, c1, l2, c2| {
+            let (t, _) = self
+                .terminal
+                .text_range_format(vte4::Format::Text, l1, c1, l2, c2);
+            t.map(|t| t.to_string()).unwrap_or_default()
+        };
+        let avant = lire(debut.ligne, debut.col, ligne, col);
+        if avant.contains('\n') {
+            return None;
+        }
+        let apres = lire(ligne, col, ligne + LIGNES_LUES_MAX, 0);
+        let apres = apres
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .trim_end()
+            .to_string();
+        Some((avant, apres))
+    }
+
     /// Texte de `debut` à `fin` (exclue) ou au curseur, sur une seule ligne.
     fn lire(&self, debut: Pos, fin: Option<Pos>) -> String {
         let fin = fin.unwrap_or_else(|| {
@@ -1676,6 +1718,22 @@ mod tests {
             Some(400),
             "Commande terminée en moins d'une seconde.",
         );
+    }
+
+    #[test]
+    fn debut_saisie_seulement_a_l_invite() {
+        let mut m = MarquesOnglet::new(10);
+        assert_eq!(m.debut_saisie(), None);
+        commande(&mut m, 0);
+        // Commande lancée puis finie : plus rien à couper.
+        assert_eq!(m.debut_saisie(), None);
+        m.appliquer(Invite, p(3, 0));
+        // Invite sans marque B : on ne couperait que l'invite.
+        assert_eq!(m.debut_saisie(), None);
+        m.appliquer(Saisie, p(3, 4));
+        assert_eq!(m.debut_saisie(), Some(p(3, 4)));
+        m.appliquer(Execution, p(4, 0));
+        assert_eq!(m.debut_saisie(), None);
     }
 
     #[test]

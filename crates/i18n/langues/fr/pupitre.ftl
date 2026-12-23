@@ -258,11 +258,13 @@ fermeture-fenetre-une-commande = Une commande est en cours dans un onglet de cet
 fermeture-fenetre-commandes = Des commandes sont en cours dans { $n } onglets de cette fenêtre. Fermer quand même ?
 fermeture-onglet-commande = Une commande est en cours dans cet onglet. Fermer quand même ?
 
+couper-rien = Couper ne marche que sur du texte sélectionné dans la commande tapée à l'invite, et présent une seule fois dans cette commande.
 menu-nom = Menu
 menu-aide = Menu (Ctrl+Tab puis Entrée)
 menu-nouvel-onglet = Nouvel onglet
 menu-nouvelle-fenetre = Nouvelle fenêtre
 menu-connexions = Connexions SSH…
+menu-couper = Couper
 menu-copier = Copier
 menu-coller = Coller
 menu-rechercher = Rechercher…

@@ -557,6 +557,29 @@ impl TerminalOnglet {
         self.terminal().copy_clipboard_format(vte4::Format::Text);
     }
 
+    /// Coupe la sélection si elle est dans la commande tapée à l'invite : copiée, puis
+    /// effacée par le shell (voir `touches_pour_couper`). `false` : pas de sélection, pas
+    /// dans la commande, ou présente plusieurs fois dans celle-ci.
+    pub fn couper_selection(&self) -> bool {
+        let t = self.terminal();
+        let Some(texte) = t
+            .text_selected(vte4::Format::Text)
+            .filter(|s| !s.is_empty())
+        else {
+            return false;
+        };
+        let Some((avant, apres)) = self.flux.saisie_autour_du_curseur() else {
+            return false;
+        };
+        let Some(touches) = touches_pour_couper(&avant, &apres, &texte) else {
+            return false;
+        };
+        t.clipboard().set_text(&texte);
+        t.unselect_all();
+        t.feed_child(touches.as_bytes());
+        true
+    }
+
     pub fn coller(&self) {
         self.terminal().paste_clipboard();
     }
@@ -863,9 +886,57 @@ pub fn fin_voulue(code: Option<i32>, invite_vue: bool, shell: bool) -> bool {
     }
 }
 
+/// Touches qui effacent `selection` de la commande `avant`|`apres` (coupée au curseur) :
+/// flèches jusqu'à la fin de la sélection, puis un effacement arrière par caractère.
+/// `None` si la sélection n'y est pas, ou y est plusieurs fois : VTE ne publie pas ses
+/// bornes (sa sélection d'accessibilité reste vide), on ne sait donc pas laquelle effacer.
+/// shortcut: refuse « cp a a » quand on sélectionne un « a » ; à revoir si VTE donne un jour
+/// les bornes de la sélection.
+fn touches_pour_couper(avant: &str, apres: &str, selection: &str) -> Option<String> {
+    let commande = format!("{avant}{apres}");
+    let octet = commande.find(selection)?;
+    // Occurrences qui se chevauchent comprises (« aa » dans « aaa ») : on cherche à partir du
+    // caractère suivant le début de la première.
+    let suivant = octet + selection.chars().next()?.len_utf8();
+    if commande[suivant..].contains(selection) {
+        return None;
+    }
+    let fin = commande[..octet].chars().count() + selection.chars().count();
+    let curseur = avant.chars().count();
+    let (fleche, n) = if fin >= curseur {
+        ("\x1b[C", fin - curseur)
+    } else {
+        ("\x1b[D", curseur - fin)
+    };
+    Some(fleche.repeat(n) + &"\x7f".repeat(selection.chars().count()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn touches_pour_couper_une_seule_occurrence() {
+        let (d, g, e) = ("\x1b[D", "\x1b[C", "\x7f");
+        // Cas du test gui_clavier : curseur avant « fin », sélection avant le curseur.
+        assert_eq!(
+            touches_pour_couper("echo début é COUPÉ après", " fin", "COUPÉ").as_deref(),
+            Some(format!("{}{}", d.repeat(6), e.repeat(5)).as_str())
+        );
+        // Sélection après le curseur.
+        assert_eq!(
+            touches_pour_couper("ls ", "-l /tmp", "/tmp").as_deref(),
+            Some(format!("{}{}", g.repeat(7), e.repeat(4)).as_str())
+        );
+        // Curseur juste à la fin de la sélection.
+        assert_eq!(
+            touches_pour_couper("echo été", "", "été").as_deref(),
+            Some(e.repeat(3).as_str())
+        );
+        assert_eq!(touches_pour_couper("echo garde-tout", "", "16-ICI"), None);
+        assert_eq!(touches_pour_couper("cp a ", "a", "a"), None, "deux occurrences");
+        assert_eq!(touches_pour_couper("echo aaa", "", "aa"), None, "chevauchement");
+    }
 
     #[test]
     fn fin_voulue_selon_code_et_invite() {
@@ -888,3 +959,4 @@ mod tests {
         assert!(!fin_voulue(Some(1), false, false));
     }
 }
+

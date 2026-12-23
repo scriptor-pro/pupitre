@@ -2359,6 +2359,16 @@ impl FenetrePupitre {
                 }
             }),
         );
+        ajouter(
+            "couper",
+            Box::new(|f| {
+                if let Some(o) = f.onglet_actif() {
+                    if !o.terminal.couper_selection() {
+                        crate::messages::annoncer(o.terminal.terminal(), &tr("couper-rien"));
+                    }
+                }
+            }),
+        );
         for (nom, r) in [
             ("connexions", Raccourci::Connexions),
             ("aide", Raccourci::Aide),
@@ -2686,6 +2696,12 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         let _ = b.activate_action("win.fermer-onglet", None);
     });
 
+    // Menu contextuel du terminal : VTE l'ouvre au clic droit, à Maj+F10 et à la touche Menu
+    // (Maj+clic droit sous un programme qui capte la souris).
+    let menu = gtk::PopoverMenu::from_model(Some(&menu_terminal()));
+    crate::pointeur::ignorer_pointeur_immobile(&menu);
+    o.terminal.terminal().set_context_menu(Some(&menu));
+
     // Shell terminé : Entrée en ouvre un nouveau dans le même onglet.
     let entree_terminal = gtk::EventControllerKey::new();
     entree_terminal.set_propagation_phase(gtk::PropagationPhase::Capture);
@@ -2751,6 +2767,15 @@ fn menu_onglet() -> gio::Menu {
         Some("win.detacher-onglet"),
     );
     m.append(Some(&tr("menu-fermer-onglet")), Some("win.fermer-onglet"));
+    m
+}
+
+fn menu_terminal() -> gio::Menu {
+    let m = gio::Menu::new();
+    m.append(Some(&tr("menu-couper")), Some("win.couper"));
+    m.append(Some(&tr("menu-copier")), Some("win.copier"));
+    m.append(Some(&tr("menu-coller")), Some("win.coller"));
+    m.append(Some(&tr("menu-rechercher")), Some("win.rechercher"));
     m
 }
 
