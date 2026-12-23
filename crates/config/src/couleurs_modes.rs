@@ -26,7 +26,17 @@ pub struct CouleursModes {
     pub root: CouleurMode,
     pub rayure_a: Rgb,
     pub rayure_b: Rgb,
+    /// Trait et drapeau de l'onglet actif : au moins 3:1 contre la barre et, dès que le
+    /// thème le permet, contre son fond (l'onglet actif prend le fond du terminal).
+    pub actif: Rgb,
 }
+
+/// Trait de l'onglet actif sur une barre sombre : gris très clair, distinct des modes.
+const GRIS_ACTIF: Rgb = Rgb {
+    r: 0xf2,
+    g: 0xf2,
+    b: 0xf2,
+};
 
 /// Pas de luminosité (en HSL) de la recherche d'un fond conforme.
 const PAS_LUMINOSITE: f64 = 0.02;
@@ -224,7 +234,31 @@ pub fn couleurs_modes(theme: &Theme, barre: Rgb) -> CouleursModes {
         root,
         rayure_a,
         rayure_b,
+        actif: couleur_actif(theme, barre),
     }
+}
+
+/// Trait de l'onglet actif : gris très clair sur une barre sombre, bleu du thème sur une
+/// barre claire, luminosité ajustée pour tenir 3:1 contre la barre et contre le fond du
+/// thème ; si aucune ne tient les deux, le premier tenant la barre seule.
+fn couleur_actif(theme: &Theme, barre: Rgb) -> Rgb {
+    let sombre = contrast_ratio(BLANC, barre) > contrast_ratio(NOIR, barre);
+    let (prefere, dernier) = if sombre {
+        (GRIS_ACTIF, BLANC)
+    } else {
+        (theme.palette[4], NOIR)
+    };
+    let tient = |c: Rgb, fond: Rgb| contrast_ratio(c, fond) >= MIN_ONGLET_BARRE;
+    ajuster(prefere, &[], |c| {
+        (tient(c, barre) && tient(c, theme.fond)).then_some(())
+    })
+    .map(|(c, ())| c)
+    .or_else(|| {
+        [prefere, theme.texte]
+            .into_iter()
+            .find(|c| tient(*c, barre))
+    })
+    .unwrap_or(dernier)
 }
 
 #[cfg(test)]
@@ -278,6 +312,12 @@ mod tests {
                 t.nom
             );
         }
+        let r = contrast_ratio(c.actif, barre);
+        assert!(
+            r >= MIN_ONGLET_BARRE,
+            "{} / barre {barre}: onglet actif {r:.2}",
+            t.nom
+        );
         let r = contrast_ratio(c.rayure_a, c.rayure_b);
         assert!(
             r >= MIN_RAYURES,
@@ -294,6 +334,12 @@ mod tests {
         for t in integres() {
             for barre in [t.fond, rgb(0xffffff), rgb(0x303030)] {
                 verifier(&t, barre);
+                let r = contrast_ratio(couleurs_modes(&t, barre).actif, t.fond);
+                assert!(
+                    r >= MIN_ONGLET_BARRE,
+                    "{} / barre {barre}: actif/fond {r:.2}",
+                    t.nom
+                );
             }
         }
     }
@@ -311,6 +357,19 @@ mod tests {
                 verifier(&t, barre);
             }
         }
+    }
+
+    #[test]
+    fn onglet_actif_gris_sur_barre_sombre() {
+        assert_eq!(
+            couleurs_modes(&theme_sombre(), rgb(0x282828)).actif,
+            GRIS_ACTIF
+        );
+        let clair = theme_clair();
+        assert_eq!(
+            couleurs_modes(&clair, rgb(0xfafafa)).actif,
+            clair.palette[4]
+        );
     }
 
     #[test]

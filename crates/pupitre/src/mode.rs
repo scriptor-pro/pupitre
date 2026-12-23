@@ -8,6 +8,9 @@ use pupitre_i18n::{t, ta, ArgI18n};
 use pupitre_proto::CibleSsh;
 use std::cell::RefCell;
 
+/// Classe CSS du drapeau « ⚑ » placé devant le titre, visible sur l'onglet actif seulement.
+pub const CLASSE_DRAPEAU_ACTIF: &str = "drapeau-actif";
+
 /// Classe CSS de la boîte qui contient le terminal d'un onglet ROOT (cadre rayé).
 pub const CLASSE_CADRE_ROOT: &str = "cadre-root";
 
@@ -180,7 +183,7 @@ pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
             } else {
                 format!("⇄ {}", cible_texte(c))
             };
-            format!("⚑ {}{sep}{reste}", mot("mode-mot-admin"))
+            format!("⚙ {}{sep}{reste}", mot("mode-mot-admin"))
         }
         (Genre::Root, Some(c)) => {
             let reste = if renomme {
@@ -219,7 +222,8 @@ pub fn classe_css(genre: Genre) -> Option<&'static str> {
 /// Toutes les classes d'étiquette (pour les retirer).
 pub const CLASSES: [&str; 3] = ["mode-ssh", "mode-admin", "mode-root"];
 
-/// Feuille de style des étiquettes de mode et du cadre ROOT (jamais animée).
+/// Feuille de style des étiquettes de mode, du cadre ROOT et de l'onglet actif (trait de 4 px
+/// et fond du terminal, WCAG 1.4.1 et 1.4.11) ; jamais animée.
 pub fn css(c: &CouleursModes) -> String {
     let etiquette = "padding: 1px 8px; border-radius: 4px;";
     format!(
@@ -228,7 +232,11 @@ pub fn css(c: &CouleursModes) -> String {
          .mode-root {{ background-color: {}; color: {}; {etiquette} font-weight: bold; \
          border: 2px dashed {}; }}\n\
          .{CLASSE_CADRE_ROOT} {{ padding: 7px; background-image: \
-         repeating-linear-gradient(135deg, {a} 0px, {a} 8px, {b} 8px, {b} 16px); }}\n",
+         repeating-linear-gradient(135deg, {a} 0px, {a} 8px, {b} 8px, {b} 16px); }}\n\
+         notebook > header.top > tabs > tab:checked {{ box-shadow: inset 0 -4px {actif}; \
+         background-color: {fond}; }}\n\
+         .{CLASSE_DRAPEAU_ACTIF} {{ opacity: 0; color: {actif}; }}\n\
+         notebook > header.top > tabs > tab:checked .{CLASSE_DRAPEAU_ACTIF} {{ opacity: 1; }}\n",
         c.ssh.fond,
         c.ssh.texte,
         c.admin.fond,
@@ -238,6 +246,9 @@ pub fn css(c: &CouleursModes) -> String {
         c.root.texte,
         a = c.rayure_a,
         b = c.rayure_b,
+        actif = c.actif,
+        // `rayure_b` est le fond du terminal : l'onglet actif s'y raccorde.
+        fond = c.rayure_b,
     )
 }
 
@@ -566,7 +577,7 @@ mod tests {
         );
         assert_eq!(
             etiquette(&mode(Genre::Admin, true, false), "x", false),
-            "⚑ ADMIN · ⇄ deploy@serveur-web"
+            "⚙ ADMIN · ⇄ deploy@serveur-web"
         );
         assert_eq!(
             etiquette(&mode(Genre::Root, false, false), "/etc", false),
@@ -582,7 +593,7 @@ mod tests {
         );
         assert_eq!(
             etiquette(&mode(Genre::Admin, true, false), "Prod", true),
-            "⚑ ADMIN · Prod"
+            "⚙ ADMIN · Prod"
         );
         assert_eq!(
             etiquette(&mode(Genre::Root, false, false), "Prod", true),

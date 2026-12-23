@@ -167,7 +167,7 @@ Validée sur maquettes (`maquette-mode-couleur.png`, `…-gris.png`).
 |---|---|---|---|---|
 | — | titre automatique | — | — | — |
 | SSH | `⇄ utilisateur@alias` | bleu (palette 12) | symbole ⇄, cible | — |
-| ADMIN | `⚑ ADMIN · ⇄ utilisateur@alias` | jaune (palette 11), gras | symbole, mot | — |
+| ADMIN | `⚙ ADMIN · ⇄ utilisateur@alias` | jaune (palette 11), gras | symbole, mot | — |
 | ROOT local | `⚠ ROOT · titre` | rouge clair (palette 9), gras, bordure pointillée | symbole, mot, pointillés | rayé |
 | ROOT distant | `⚠ ROOT · ⇄ alias` | idem | idem | rayé |
 

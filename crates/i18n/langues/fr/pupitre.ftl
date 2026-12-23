@@ -447,7 +447,7 @@ reglages-modes-indiquer = Indiquer le mode de chaque onglet
 menu-reglages = Réglages…
 
 # Mode d'un onglet (root, SSH, admin) : étiquette, annonces, infobulle.
-# Les symboles ⇄ ⚑ ⚠ font partie du format et restent dans le code.
+# Les symboles ⇄ ⚙ ⚠ font partie du format et restent dans le code.
 mode-mot-root = ROOT
 mode-mot-admin = ADMIN
 mode-separateur = { " · " }

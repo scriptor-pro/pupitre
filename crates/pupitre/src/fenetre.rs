@@ -2522,6 +2522,15 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
     entree.update_property(&[gtk::accessible::Property::Label(&tr("onglet-nom"))]);
     entree.set_visible(false);
     let tete = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    // Drapeau de l'onglet actif (WCAG 1.4.1) : le CSS ne le rend visible que sur l'onglet
+    // coché ; transparent ailleurs, il garde sa place et rien ne bouge au changement
+    // d'onglet. Hors de l'arbre accessible : Orca dit déjà « sélectionné ».
+    let drapeau = gtk::Label::builder()
+        .label("⚑ ")
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build();
+    drapeau.add_css_class(mode::CLASSE_DRAPEAU_ACTIF);
+    tete.append(&drapeau);
     tete.append(&etiquette);
     tete.append(&entree);
     // « × » pour la souris seulement : hors du clavier et de l'arbre accessible, sinon son nom
@@ -3050,7 +3059,11 @@ fn nom_onglet(c: &gtk::Notebook, page: &gtk::Widget) -> Option<String> {
 /// Étiquette de la tête d'un onglet.
 fn etiquette_onglet(c: &gtk::Notebook, page: &gtk::Widget) -> Option<gtk::Label> {
     let tete = c.tab_label(page)?.downcast::<gtk::Box>().ok()?;
-    tete.first_child()?.downcast::<gtk::Label>().ok()
+    // Le premier enfant est le drapeau de l'onglet actif.
+    tete.first_child()?
+        .next_sibling()?
+        .downcast::<gtk::Label>()
+        .ok()
 }
 
 /// Titre d'un onglet et indicateur qu'il porte, lus sur son étiquette.

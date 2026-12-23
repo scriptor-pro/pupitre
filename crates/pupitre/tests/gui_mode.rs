@@ -211,6 +211,7 @@ fn etiquette(f: &FenetrePupitre, o: &Onglet) -> Option<gtk::Label> {
         .downcast::<gtk::Box>()
         .ok()?
         .first_child()?
+        .next_sibling()?
         .downcast::<gtk::Label>()
         .ok()
 }
@@ -275,7 +276,7 @@ fn onglet_admin(b: &Banc) -> Resultat {
         taper(&o, &format!("{} serveur-web", b.programme("ssh")));
         attendre_genre(&o, Genre::Admin)?;
         let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
-        verifier(l.text() == "⚑ ADMIN · ⇄ deploy@serveur-web", || {
+        verifier(l.text() == "⚙ ADMIN · ⇄ deploy@serveur-web", || {
             format!("étiquette « {} »", l.text())
         })?;
         verifier(classes_mode(&l) == ["mode-admin"], || {
