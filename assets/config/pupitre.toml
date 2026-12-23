@@ -102,6 +102,9 @@ indiquer = true
 # Comptes SSH qui peuvent devenir root (membres du groupe sudo sur le serveur) :
 # « nom » pour tout serveur, « nom@serveur » pour un seul. Marque « ADMIN ».
 admins = []
+# Noms de processus à traiter en plus comme assistants IA (onglet « ✦ IA »), par exemple :
+# ia = ["mistral"]
+ia = []
 
 # Raccourcis clavier. Chaque ligne ci-dessous (sans le # du début) change le raccourci d'une
 # action ; une action absente garde son raccourci par défaut, indiqué ici.

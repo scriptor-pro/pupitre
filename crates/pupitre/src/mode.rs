@@ -521,6 +521,7 @@ mod tests {
         ReglagesModes {
             indiquer: true,
             admins: admins.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
         }
     }
     fn mode(genre: Genre, avec_cible: bool, rd: bool) -> ModeOnglet {

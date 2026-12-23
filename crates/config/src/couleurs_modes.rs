@@ -24,6 +24,7 @@ pub struct CouleursModes {
     pub ssh: CouleurMode,
     pub admin: CouleurMode,
     pub root: CouleurMode,
+    pub ia: CouleurMode,
     pub rayure_a: Rgb,
     pub rayure_b: Rgb,
     /// Trait et drapeau de l'onglet actif : au moins 3:1 contre la barre et, dès que le
@@ -56,6 +57,7 @@ enum Mode {
     Ssh,
     Admin,
     Root,
+    Ia,
 }
 
 impl Mode {
@@ -65,6 +67,7 @@ impl Mode {
             Mode::Ssh => 12,
             Mode::Admin => 11,
             Mode::Root => 9,
+            Mode::Ia => 13,
         }
     }
 
@@ -78,6 +81,7 @@ impl Mode {
             Mode::Ssh => [c(0x1f5fbf, BLANC), c(0x9ec1ff, NOIR)],
             Mode::Admin => [c(0xffd75f, NOIR), c(0x7a5c00, BLANC)],
             Mode::Root => [c(0xb00020, BLANC), c(0xff9b9b, NOIR)],
+            Mode::Ia => [c(0x7b3fbf, BLANC), c(0xcba6f7, NOIR)],
         }
     }
 }
@@ -213,6 +217,7 @@ pub fn couleurs_modes(theme: &Theme, barre: Rgb) -> CouleursModes {
     let ssh = couleur_mode(theme, barre, Mode::Ssh, &[]);
     let admin = couleur_mode(theme, barre, Mode::Admin, &[ssh.fond]);
     let root = couleur_mode(theme, barre, Mode::Root, &[ssh.fond, admin.fond]);
+    let ia = couleur_mode(theme, barre, Mode::Ia, &[ssh.fond, admin.fond, root.fond]);
     let rayure_b = theme.fond;
     let rayure_a = ajuster(theme.palette[11], &[], |a| {
         (contrast_ratio(a, rayure_b) >= MIN_RAYURES).then_some(())
@@ -232,6 +237,7 @@ pub fn couleurs_modes(theme: &Theme, barre: Rgb) -> CouleursModes {
         ssh,
         admin,
         root,
+        ia,
         rayure_a,
         rayure_b,
         actif: couleur_actif(theme, barre),
@@ -298,7 +304,12 @@ mod tests {
     fn verifier(t: &Theme, barre: Rgb) {
         let c = couleurs_modes(t, barre);
         let seuil = t.minimum.max(4.5);
-        for (nom, m) in [("ssh", c.ssh), ("admin", c.admin), ("root", c.root)] {
+        for (nom, m) in [
+            ("ssh", c.ssh),
+            ("admin", c.admin),
+            ("root", c.root),
+            ("ia", c.ia),
+        ] {
             let r = contrast_ratio(m.texte, m.fond);
             assert!(
                 r >= seuil,
@@ -409,7 +420,7 @@ mod tests {
             rgb(0x808080),
             rgb(0x1f5fbf),
         ] {
-            for mode in [Mode::Ssh, Mode::Admin, Mode::Root] {
+            for mode in [Mode::Ssh, Mode::Admin, Mode::Root, Mode::Ia] {
                 let m = secours(mode, barre);
                 assert!(contrast_ratio(m.texte, m.fond) >= 4.5);
                 assert!(

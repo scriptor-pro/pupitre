@@ -134,6 +134,7 @@ fn config(indiquer: bool, admins: &[&str]) -> Config {
         modes: ReglagesModes {
             indiquer,
             admins: admins.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
         },
         ..Config::default()
     }

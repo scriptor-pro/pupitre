@@ -151,6 +151,8 @@ pub struct ReglagesModes {
     pub indiquer: bool,
     /// Comptes SSH qui peuvent devenir root : `nom` (tout serveur) ou `nom@serveur`.
     pub admins: Vec<String>,
+    /// Noms de processus à traiter en plus comme assistants IA (onglet « ✦ IA »).
+    pub ia: Vec<String>,
 }
 
 impl Default for ReglagesModes {
@@ -158,6 +160,7 @@ impl Default for ReglagesModes {
         ReglagesModes {
             indiquer: true,
             admins: Vec::new(),
+            ia: Vec::new(),
         }
     }
 }
@@ -316,7 +319,7 @@ pub(crate) fn lire_toml_avec<T: de::DeserializeOwned>(
 const CLES_CONFIG: &str =
     "police, theme, curseur_clignote, historique_lignes, zoom_max_pourcent, langue, shell, invite, annonce_fin_commande, copie_selection, bandeau_clavier, shells, notifications, modes, raccourcis";
 
-const CLES_MODES: &str = "indiquer, admins";
+const CLES_MODES: &str = "indiquer, admins, ia";
 
 const CLES_NOTIFICATIONS: &str =
     "fin_commande_onglet, fin_commande_bulle, programme_onglet, programme_bulle, presse_papiers, cloche_onglet";
