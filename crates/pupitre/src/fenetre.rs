@@ -1389,6 +1389,8 @@ impl Pupitre {
                     o.definir_mode_fond(root_local, ssh);
                 }
             }
+            // Utilisé par l'onglet IA (tâche 5).
+            ServerMsg::Programme { .. } => {}
             ServerMsg::Welcome { .. } | ServerMsg::Sessions(_) | ServerMsg::Reponse { .. } => {}
         }
     }

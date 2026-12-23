@@ -521,7 +521,7 @@ fn client_v2_negocie_2() {
     assert_eq!(c.recevoir(), ServerMsg::Welcome { version: 2 });
     // Hors de la plage acceptée (trop récent, ou nul) : refus.
     let mut c = Client::brut(&s.socket);
-    c.envoyer(ClientMsg::Hello { version: 6 });
+    c.envoyer(ClientMsg::Hello { version: 7 });
     assert!(
         matches!(c.recevoir(), ServerMsg::Error(e) if e.contains("version du protocole incompatible"))
     );
@@ -1965,4 +1965,17 @@ fn adapter_pour_retire_mode_avant_v5() {
         assert_eq!(adapter_pour(m.clone(), v), None);
     }
     assert_eq!(adapter_pour(m.clone(), 5), Some(m));
+}
+
+#[test]
+fn adapter_pour_retire_programme_avant_v6() {
+    use pupitre_fond::serveur::adapter_pour;
+    let m = ServerMsg::Programme {
+        id: 1,
+        nom: Some("claude".into()),
+    };
+    for v in [1, 2, 3, 4, 5] {
+        assert_eq!(adapter_pour(m.clone(), v), None);
+    }
+    assert_eq!(adapter_pour(m.clone(), 6), Some(m));
 }

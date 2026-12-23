@@ -1170,6 +1170,7 @@ pub fn adapter_pour(m: ServerMsg, version: u32) -> Option<ServerMsg> {
         || (m.est_v3() && version < 3)
         || (m.est_v4() && version < 4)
         || (m.est_v5() && version < 5)
+        || (m.est_v6() && version < 6)
     {
         return None;
     }
