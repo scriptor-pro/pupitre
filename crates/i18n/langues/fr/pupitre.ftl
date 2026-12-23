@@ -449,19 +449,24 @@ reglages-modes-indiquer = Indiquer le mode de chaque onglet
 menu-reglages = Réglages…
 
 # Mode d'un onglet (root, SSH, admin) : étiquette, annonces, infobulle.
-# Les symboles ⇄ ⚙ ⚠ font partie du format et restent dans le code.
+# Les symboles ⇄ ⚙ ⚠ ✦ font partie du format et restent dans le code.
 mode-mot-root = ROOT
 mode-mot-admin = ADMIN
+mode-mot-ia = IA
 mode-separateur = { " · " }
 mode-annonce-root = Root
 mode-annonce-fin-root = Fin de root
 mode-annonce-ssh = Connexion SSH à { $cible }
 mode-annonce-admin = Admin
+mode-annonce-ia = Conversation avec { $nom }
+mode-annonce-fin-ia = Fin de la conversation avec { $nom }
 mode-annonce-admin-ssh = Connexion SSH à { $cible }, admin
 mode-infobulle-root = Root : les commandes s'exécutent avec tous les droits
 mode-infobulle-root-distant = Root sur { $cible } : les commandes s'exécutent avec tous les droits
 mode-infobulle-ssh = Connexion SSH à { $cible }
 mode-infobulle-admin = Connexion SSH à { $cible }, compte administrateur
+mode-infobulle-ia = Conversation avec { $nom } (IA)
+mode-nom-ia = { $titre }, conversation avec { $nom }
 mode-nom-ssh = { $titre }, connexion SSH
 mode-nom-admin = { $titre }, admin, connexion SSH
 mode-nom-root = { $titre }, root

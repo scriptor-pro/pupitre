@@ -320,6 +320,7 @@ impl Onglet {
             self.root_local.get(),
             self.ssh.borrow().as_ref(),
             self.root_distant.get(),
+            None,
             &self.reglages_modes.borrow(),
         );
         if *self.mode.borrow() == nouveau {
