@@ -325,6 +325,11 @@ fn dernier_onglet(f: &FenetrePupitre) -> Result<gtk::Widget, String> {
 /// même ligne ; il avance quand un onglet s'ajoute et reste à gauche du menu.
 fn bouton_apres_dernier_onglet(p: &Rc<Pupitre>) -> Resultat {
     let f = premiere_fenetre(p)?;
+    // Sous Weston, la fenêtre ouvre à 512 px : trois onglets avec leur « × » n'y tiennent pas,
+    // et le « + » prend alors sa place de barre pleine (voir bouton_barre_pleine).
+    f.fenetre().set_default_size(900, 400);
+    let large = attendre(Duration::from_secs(5), || f.fenetre().width() >= 900);
+    verifier(large, || format!("fenêtre restée à {} px", f.fenetre().width()))?;
     let plus = f.bouton_nouvel_onglet();
     let verifier_place = |quand: &str| -> Resultat {
         patienter(Duration::from_millis(300));
