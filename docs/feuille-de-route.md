@@ -92,6 +92,9 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - ✅ Onglet actif : trait, fond du terminal et drapeau ⚑ ; symbole ADMIN ⚙ (`fa29f2d`).
 - ✅ Couper et menu contextuel du terminal (`94c9c48`). Refus si le texte sélectionné figure
   plusieurs fois dans la commande (VTE ne donne pas les bornes de la sélection).
+- ✅ **Onglet IA** (branche `onglet-ia`, non fusionnée) : marque « ✦ IA · nom » violette, table
+  d'assistants fournie, réglage `[modes] ia`, annonces d'Orca « Conversation avec… » ; vérification
+  Orca 28 ; aide à jour (`docs/conception/2026-12-23-onglet-ia.md`).
 
 **À faire : non vérifié au 2026-12-23** (seuls `gui_clavier` sous X11 et les tests unitaires de
 `pupitre` ont été lancés pour Couper ; `gui_mode` et `gui_onglets` sous X11 pour l'onglet actif)
@@ -101,7 +104,10 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   Orca) : à essayer, et ajouter un test si cela marche.
 - ⏳ Annonces d'Orca : refus de Couper (« Couper ne marche que… »), menu contextuel du terminal,
   onglet actif (le drapeau ⚑ ne doit pas être lu) ; essais automatisés (`scripts/test-orca.sh`).
-- ⏳ Suites complètes `scripts/test-x11.sh` et `scripts/test-wayland.sh`.
+- ⏳ Suites complètes `scripts/test-x11.sh` (lancée sur `onglet-ia`, voir le rapport) et
+  `scripts/test-wayland.sh` (non lancée) ; onglet IA sous Wayland.
+- ⏳ Onglet IA : essai réel chez le porteur avec les vrais assistants (`claude`, `codex`, `qwen`…),
+  et coût processeur de la lecture du programme au premier plan.
 - ⏳ Paquet `0.5.0~git20261223.219.27cfda8` construit et installé, essai réel chez le porteur.
 
 ### Étape 5 — Traductions ⏳
