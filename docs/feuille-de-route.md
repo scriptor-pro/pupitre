@@ -98,8 +98,9 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   réussie ; passe complète 28/28 le 2026-12-23 (une autre passe le même jour : la 15 a échoué
   une fois, réussie seule).
 
-**À faire : non vérifié au 2026-12-23** (seuls `gui_clavier` sous X11 et les tests unitaires de
-`pupitre` ont été lancés pour Couper ; `gui_mode` et `gui_onglets` sous X11 pour l'onglet actif)
+**À faire, au 2026-12-23** (vérifié : `gui_clavier` sous X11 et tests unitaires de `pupitre`
+pour Couper ; `gui_mode` et `gui_onglets` sous X11 pour l'onglet actif ; `gui_mode` 15/15 sous
+X11 et sous Wayland pour l'onglet IA ; suites X11 complètes, voir ci-dessous)
 
 - ⏳ Couper sous Wayland (`gui_clavier`).
 - ⏳ Couper sur une sélection faite par Rechercher (seule voie de sélection au clavier et avec
@@ -109,8 +110,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - ⏳ Suites complètes `scripts/test-x11.sh` : au 2026-12-23 sur `onglet-ia`, tout passe sauf
   `nushell::marques_d_une_commande` (voir ci-dessous) ; les essais du client attendaient encore
   le protocole 5 (corrigé, 11/11). Les essais de documentation (`--doc`) ont échoué une fois dans
-  la suite complète (« can't find crate »), réussis seuls. `scripts/test-wayland.sh` non lancée ;
-  onglet IA sous Wayland non essayé.
+  la suite complète (« can't find crate »), réussis seuls. `scripts/test-wayland.sh` complète non
+  lancée ; `gui_mode` seul passe sous Wayland (15/15), onglet IA compris.
 - ⏳ Échec antérieur à la branche : `nushell::marques_d_une_commande`
   (`crates/shell/tests/integration_reelle.rs:474`), avec nu 0.118.0, constaté le 2026-12-23 ; il
   échoue aussi sur `main` (`b151b51`). À examiner à part (bannière de nu dans la sortie ?).

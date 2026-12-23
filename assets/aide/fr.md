@@ -157,8 +157,8 @@ signe.
 
 - **Cadre rayé** : en ROOT, un cadre rayé entoure le terminal de l'onglet (deux couleurs
   rayées, donc visible même sans distinguer les couleurs).
-- **Titre de la fenêtre** : il commence par « ROOT · » ou « ADMIN · » quand l'onglet actif est
-  dans ce mode. Le mode SSH n'ajoute rien au titre de la fenêtre.
+- **Titre de la fenêtre** : il commence par « ROOT · », « ADMIN · » ou « IA · » quand l'onglet
+  actif est dans ce mode. Le mode SSH n'ajoute rien au titre de la fenêtre.
 - **Orca** : en changeant d'onglet, Orca lit le nom avec le mode, par exemple « titre, root »
   ou « serveur-web, connexion SSH ». Dans l'onglet actif, Orca annonce aussi le changement :
   « Root » à l'entrée en root, « Fin de root » à la sortie, « Connexion SSH à
@@ -170,7 +170,8 @@ signe.
   la couleur et le cadre sont ceux du mode le plus important (ROOT, ADMIN, SSH, puis IA).
   Orca lit « titre, conversation avec Claude Code » (le symbole ✦ n'est pas lu) et annonce
   « Conversation avec Claude Code » au lancement, « Fin de la conversation avec Claude Code »
-  à la fin. Pour un autre assistant, ajoutez son nom de processus : `ia = ["mon-assistant"]`.
+  à la fin. Dans une connexion SSH, la marque affiche la cible SSH après « ✦ IA · » à la place
+  du nom de l'assistant. Pour un autre assistant, ajoutez son nom de processus : `ia = ["mon-assistant"]`.
 - **Réglages** : la section `[modes]` de `pupitre.toml`. `indiquer = false` supprime tout
   l'affichage et les annonces, marque IA comprise. `admins` liste les comptes SSH qui peuvent
   devenir root, par exemple `admins = ["deploy", "marie@serveur-web"]` : `deploy` vaut pour tout

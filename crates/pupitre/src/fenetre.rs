@@ -224,7 +224,7 @@ impl Onglet {
         let renomme = self.nom.borrow().is_some();
         let etiquette = mode::etiquette(&mode, &titre, renomme);
         let base = mode::titre_sans_symboles(&mode, &titre, renomme);
-        let nom_mode = mode::nom_accessible(&mode, &base);
+        let nom_mode = mode::nom_accessible_onglet(&mode, &titre, &base);
         let infobulle = mode::infobulle(&mode, &base);
         let fenetre = format!("{}{base}", mode::prefixe_fenetre(mode.genre));
         TextesOnglet {

@@ -411,6 +411,12 @@ pub fn nom_accessible(mode: &ModeOnglet, titre_affiche: &str) -> String {
     }
 }
 
+/// Nom accessible d'un onglet : en mode IA, `base` est le nom de l'assistant, déjà dit par la
+/// formule « conversation avec » ; on garde alors le vrai titre (ou le nom donné).
+pub fn nom_accessible_onglet(mode: &ModeOnglet, titre: &str, base: &str) -> String {
+    nom_accessible(mode, if mode.ia.is_some() { titre } else { base })
+}
+
 /// Annonce (Orca) lors d'un changement de mode ; `None` si rien à dire.
 pub fn annonce(avant: &ModeOnglet, apres: &ModeOnglet) -> Option<String> {
     let ia = (avant.ia != apres.ia).then(|| match (&apres.ia, &avant.ia) {
@@ -727,6 +733,15 @@ mod tests {
             Some("Conversation avec Claude Code (IA)")
         );
         assert_eq!(nom_accessible(&m, "~"), "~, conversation avec Claude Code");
+        let base = titre_sans_symboles(&m, "~/projet", false);
+        assert_eq!(
+            nom_accessible_onglet(&m, "~/projet", &base),
+            "~/projet, conversation avec Claude Code"
+        );
+        let base = titre_sans_symboles(&root, "~/projet", false);
+        let nom = nom_accessible_onglet(&root, "~/projet", &base);
+        assert_eq!(nom.matches("Claude Code").count(), 1, "{nom}");
+        assert!(nom.starts_with("~/projet"), "{nom}");
         assert_eq!(classe_css(Genre::Ia), Some("mode-ia"));
         assert_eq!(prefixe_fenetre(Genre::Ia), "IA · ");
     }

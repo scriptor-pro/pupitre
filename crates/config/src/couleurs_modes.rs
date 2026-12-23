@@ -18,7 +18,7 @@ pub struct CouleurMode {
     pub texte: Rgb,
 }
 
-/// Couleurs des trois modes et des rayures du cadre ROOT.
+/// Couleurs des quatre modes et des rayures du cadre ROOT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CouleursModes {
     pub ssh: CouleurMode,
@@ -51,7 +51,7 @@ const BLANC: Rgb = Rgb {
     b: 255,
 };
 
-/// Les trois modes dotés d'une couleur.
+/// Les quatre modes dotés d'une couleur.
 #[derive(Debug, Clone, Copy)]
 enum Mode {
     Ssh,
@@ -211,7 +211,7 @@ fn couleur_mode(theme: &Theme, barre: Rgb, mode: Mode, exclus: &[Rgb]) -> Couleu
 /// Calcule les couleurs des modes pour un thème et la couleur de la barre d'onglets.
 ///
 /// Garanties, pour tout thème et toute barre : texte/fond au moins `max(4,5; minimum du
-/// thème)`, fond/barre au moins 3:1, rayures entre elles au moins 3:1, et trois fonds deux à
+/// thème)`, fond/barre au moins 3:1, rayures entre elles au moins 3:1, et quatre fonds deux à
 /// deux différents. Les teintes du thème sont gardées chaque fois que c'est possible.
 pub fn couleurs_modes(theme: &Theme, barre: Rgb) -> CouleursModes {
     let ssh = couleur_mode(theme, barre, Mode::Ssh, &[]);

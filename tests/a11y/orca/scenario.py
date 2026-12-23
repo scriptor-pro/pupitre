@@ -968,6 +968,11 @@ def v28_onglet_ia(s):
     exiger(s.ctrl_tab_jusqu_a(r"conversation avec Claude Code"),
            "le nom de l'onglet n'est pas lu avec « conversation avec Claude Code »")
     exiger(not any("✦" in p for p in s.paroles()), "le symbole ✦ est lu dans le nom de l'onglet")
+    # Le vrai titre précède la formule : jamais « Claude Code, conversation avec Claude Code »
+    # (Orca lit l'onglet puis son groupe : la phrase entière peut se répéter, pas le nom seul).
+    lus = [p for p in s.paroles() if "conversation avec Claude Code" in p]
+    exiger(lus and not any(re.search(r"Claude Code, (?:root, )?conversation avec", p) for p in lus),
+           "le titre de l'onglet est remplacé par le nom de l'assistant : " + repr(lus))
     # Le Ctrl+C de revenir_au_terminal interrompt le faux assistant : la marque est posée avant.
     s.marquer()
     s.revenir_au_terminal()

@@ -111,7 +111,7 @@ fn est_interpreteur(comm: &str) -> bool {
 
 /// Nom du programme au premier plan : `comm` du meneur du groupe `pgid`. Un interpréteur
 /// (`node`, `python3`, `sh`...) donne le nom de son script (`#!/usr/bin/env node` fait que
-/// `comm` est `node`) ; `node` avec `/qwen-code/` dans la ligne de commande donne « qwen ».
+/// `comm` est `node`) ; `node` dont le script est dans `/qwen-code/` donne « qwen ».
 /// Sans script, `comm` tel quel. `None` si le processus a disparu.
 pub fn programme(pgid: i32, p: &impl Processus) -> Option<String> {
     let comm = p.comm(pgid)?;
@@ -119,10 +119,10 @@ pub fn programme(pgid: i32, p: &impl Processus) -> Option<String> {
         return Some(comm);
     }
     let argv = p.cmdline(pgid).unwrap_or_default();
-    if comm == "node" && argv.iter().any(|a| a.contains("/qwen-code/")) {
+    let script = argv.iter().skip(1).find(|a| !a.starts_with('-'));
+    if comm == "node" && script.is_some_and(|a| a.contains("/qwen-code/")) {
         return Some("qwen".into());
     }
-    let script = argv.iter().skip(1).find(|a| !a.starts_with('-'));
     let nom = script
         .and_then(|a| a.rsplit('/').next())
         .map(|f| {
@@ -498,9 +498,18 @@ mod tests {
             ],
         );
         p.ajoute(12, 12, 1, 1000, "node", &["node", "/x/serveur.js"]);
+        p.ajoute(
+            13,
+            13,
+            1,
+            1000,
+            "node",
+            &["node", "build.js", "/h/src/qwen-code/"],
+        );
         assert_eq!(programme(10, &p), Some("claude".into()));
         assert_eq!(programme(11, &p), Some("qwen".into()));
         assert_eq!(programme(12, &p), Some("serveur".into()));
+        assert_eq!(programme(13, &p), Some("build".into()));
         assert_eq!(programme(99, &p), None);
         let cas: [(&str, &[&str], &str); 5] = [
             (

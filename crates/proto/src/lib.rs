@@ -180,9 +180,9 @@ pub enum ServerMsg {
         root_local: bool,
         ssh: Option<CibleSsh>,
     },
-    /// Version 6 : nom du programme au premier plan de la session (`None` au retour à
-    /// l'invite), envoyé à chaque changement et à la reprise. Variante ajoutée en fin
-    /// d'énumération.
+    /// Version 6 : nom du programme au premier plan de la session (le nom du
+    /// shell au retour à l'invite ; `None` seulement si le meneur du groupe a disparu),
+    /// envoyé à chaque changement et à la reprise. Variante ajoutée en fin d'énumération.
     Programme {
         id: SessionId,
         nom: Option<String>,
