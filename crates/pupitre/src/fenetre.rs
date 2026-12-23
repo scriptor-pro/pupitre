@@ -111,6 +111,10 @@ pub struct Onglet {
     /// Mode envoyé par le fond : root local et cible SSH de la session.
     root_local: Cell<bool>,
     ssh: RefCell<Option<CibleSsh>>,
+    /// Programme au premier plan de la session (envoyé par le fond).
+    programme: RefCell<Option<String>>,
+    /// Reprise : le `Programme` qui suit le rejeu rétablit l'état sans l'annoncer.
+    programme_de_reprise: Cell<bool>,
     /// Root distant supposé (titre ou invite du serveur, voir `mode::ressemble_a_root`).
     root_distant: Cell<bool>,
     /// Réglages `[modes]` en vigueur.
@@ -261,6 +265,17 @@ impl Onglet {
         }
     }
 
+    /// Programme au premier plan reçu du fond (assistant IA, voir `mode::combiner`).
+    /// Le premier reçu après le rejeu d'une reprise ne s'annonce pas.
+    fn definir_programme(&self, nom: Option<String>) {
+        *self.programme.borrow_mut() = nom;
+        let reprise = self.programme_de_reprise.get() && !self.attend_relecture.get();
+        if reprise {
+            self.programme_de_reprise.set(false);
+        }
+        self.recalculer_mode_avec(!reprise);
+    }
+
     /// Relit le root distant et recombine le mode ; finit la reprise si VTE a tout lu.
     fn relire_mode(&self) {
         self.recalculer_root_distant();
@@ -320,7 +335,7 @@ impl Onglet {
             self.root_local.get(),
             self.ssh.borrow().as_ref(),
             self.root_distant.get(),
-            None,
+            self.programme.borrow().as_deref(),
             &self.reglages_modes.borrow(),
         );
         if *self.mode.borrow() == nouveau {
@@ -1243,6 +1258,7 @@ impl Pupitre {
                             o.occupe.set(s.busy);
                             o.attend_relecture.set(true);
                             o.reprise.set(RepriseMode::AttendMode);
+                            o.programme_de_reprise.set(true);
                             self.envoyer(ClientMsg::Attach { id: s.id });
                         }
                     }
@@ -1390,8 +1406,11 @@ impl Pupitre {
                     o.definir_mode_fond(root_local, ssh);
                 }
             }
-            // Utilisé par l'onglet IA (tâche 5).
-            ServerMsg::Programme { .. } => {}
+            ServerMsg::Programme { id, nom } => {
+                if let Some(o) = self.onglet(id) {
+                    o.definir_programme(nom);
+                }
+            }
             ServerMsg::Welcome { .. } | ServerMsg::Sessions(_) | ServerMsg::Reponse { .. } => {}
         }
     }
@@ -2587,6 +2606,8 @@ fn creer_onglet(p: &Rc<Pupitre>, client: Rc<Client>, id: SessionId) -> Rc<Onglet
         reouverture_en_cours: Cell::new(false),
         root_local: Cell::new(false),
         ssh: RefCell::new(None),
+        programme: RefCell::new(None),
+        programme_de_reprise: Cell::new(false),
         root_distant: Cell::new(false),
         reglages_modes: RefCell::new(p.config.borrow().modes.clone()),
         mode: RefCell::new(ModeOnglet::default()),
