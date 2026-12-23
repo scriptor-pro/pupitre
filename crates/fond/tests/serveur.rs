@@ -1975,40 +1975,41 @@ fn attache_renvoie_le_mode() {
 }
 
 /// Script à shebang nommé `nom` dans un dossier temporaire neuf : il attend une ligne.
-fn faux_assistant(nom: &str) -> PathBuf {
-    let dossier = tempfile::tempdir().unwrap().keep();
+fn faux_assistant(dossier: &Path, nom: &str) -> PathBuf {
     let chemin = dossier.join(nom);
-    std::fs::write(&chemin, "#!/bin/sh\nread x\n").unwrap();
+    std::fs::write(&chemin, "#!/usr/bin/env sh\nread x\n").unwrap();
     std::fs::set_permissions(&chemin, std::fs::Permissions::from_mode(0o755)).unwrap();
     chemin
 }
 
-/// Le noyau donne à un script à shebang le nom du script comme `comm` (codex, aider, pi...).
+/// Un script `#!/usr/bin/env sh` a l'interpréteur pour `comm` : `programme` rend le nom du script.
 #[test]
 fn comm_d_un_script_est_son_nom() {
-    let chemin = faux_assistant("codex");
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = faux_assistant(dossier.path(), "codex");
     let mut enfant = std::process::Command::new(&chemin)
         .stdin(std::process::Stdio::piped())
         .spawn()
         .unwrap();
     let limite = Instant::now() + Duration::from_secs(5);
     let comm = loop {
-        let c = std::fs::read_to_string(format!("/proc/{}/comm", enfant.id())).unwrap();
+        let c = pupitre_fond::mode::programme(enfant.id() as i32, &pupitre_fond::mode::ProcReel);
         // Entre le fork et l'exec, `comm` est encore celui du test.
-        if c.trim() == "codex" || Instant::now() > limite {
+        if c.as_deref() == Some("codex") || Instant::now() > limite {
             break c;
         }
         thread::sleep(Duration::from_millis(10));
     };
     let _ = enfant.kill();
     let _ = enfant.wait();
-    assert_eq!(comm.trim(), "codex");
+    assert_eq!(comm.as_deref(), Some("codex"));
 }
 
 /// Le programme au premier plan est publié à chaque changement, aux clients v6 seulement.
 #[test]
 fn programme_envoye_au_changement() {
-    let chemin = faux_assistant("codex");
+    let dossier = tempfile::tempdir().unwrap();
+    let chemin = faux_assistant(dossier.path(), "codex");
     let s = demarrer(Duration::from_secs(30));
     let mut c = Client::connecter(&s.socket);
     let id = c.ouvrir(&["/bin/sh"]);
