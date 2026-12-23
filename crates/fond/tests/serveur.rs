@@ -167,6 +167,19 @@ impl Client {
         rien
     }
 
+    /// Lit jusqu'à 300 ms de silence, en ignorant les `Programme` ; tout autre message échoue.
+    fn attendre_silence_hors_programme(&mut self) {
+        self.lecture
+            .set_read_timeout(Some(Duration::from_millis(300)))
+            .unwrap();
+        while let Ok(m) = read_frame::<_, ServerMsg>(&mut self.lecture) {
+            assert!(matches!(m, ServerMsg::Programme { .. }), "{m:?}");
+        }
+        self.lecture
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+    }
+
     /// Envoie une demande de phrase de passe (comme `pupitre-askpass`).
     fn demander(&mut self) {
         self.envoyer(ClientMsg::Demander {
@@ -1544,7 +1557,10 @@ fn relecture_rejoue_les_marques() {
         ]
     );
     c2.attendre(|m| matches!(m, ServerMsg::Mode { .. }).then_some(()));
-    assert!(c2.silence(Duration::from_millis(300)));
+    c2.attendre(|m| matches!(m, ServerMsg::Programme { .. }).then_some(()));
+    // Une détection peut diffuser un second `Programme` juste après.
+    c2.attendre_silence_hors_programme();
+
     // Un client v2 reçoit les mêmes octets en un seul `Replay`, sans marque.
     let mut c3 = Client::brut(&s.socket);
     c3.envoyer(ClientMsg::Hello { version: 2 });
@@ -1591,7 +1607,10 @@ fn rejeu_de_milliers_de_marques_en_un_message() {
     assert!(marques <= pupitre_fond::relecture::MARQUES_MAX);
     // Toujours connecté, et plus aucun message de rejeu.
     c2.attendre(|m| matches!(m, ServerMsg::Mode { .. }).then_some(()));
-    assert!(c2.silence(Duration::from_millis(300)));
+    c2.attendre(|m| matches!(m, ServerMsg::Programme { .. }).then_some(()));
+    // Une détection peut diffuser un second `Programme` juste après.
+    c2.attendre_silence_hors_programme();
+
     c2.envoyer(ClientMsg::List);
     c2.attendre(|m| matches!(m, ServerMsg::Sessions(_)).then_some(()));
 }
@@ -1678,7 +1697,10 @@ fn ordre_octets_puis_presse_papiers() {
         matches!(m, ServerMsg::ReplayMarque { .. }).then_some(())
     });
     c2.attendre(|m| matches!(m, ServerMsg::Mode { .. }).then_some(()));
-    assert!(c2.silence(Duration::from_millis(300)));
+    c2.attendre(|m| matches!(m, ServerMsg::Programme { .. }).then_some(()));
+    // Une détection peut diffuser un second `Programme` juste après.
+    c2.attendre_silence_hors_programme();
+
     // Un client v3 ne reçoit ni l'une ni l'autre, seulement les octets.
     let mut c3 = Client::brut(&s.socket);
     c3.envoyer(ClientMsg::Hello { version: 3 });
@@ -1950,6 +1972,66 @@ fn attache_renvoie_le_mode() {
     assert!(c4
         .attendre_mode(id, Duration::from_secs(1), |_, _| true)
         .is_none());
+}
+
+/// Script à shebang nommé `nom` dans un dossier temporaire neuf : il attend une ligne.
+fn faux_assistant(nom: &str) -> PathBuf {
+    let dossier = tempfile::tempdir().unwrap().keep();
+    let chemin = dossier.join(nom);
+    std::fs::write(&chemin, "#!/bin/sh\nread x\n").unwrap();
+    std::fs::set_permissions(&chemin, std::fs::Permissions::from_mode(0o755)).unwrap();
+    chemin
+}
+
+/// Le noyau donne à un script à shebang le nom du script comme `comm` (codex, aider, pi...).
+#[test]
+fn comm_d_un_script_est_son_nom() {
+    let chemin = faux_assistant("codex");
+    let mut enfant = std::process::Command::new(&chemin)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let limite = Instant::now() + Duration::from_secs(5);
+    let comm = loop {
+        let c = std::fs::read_to_string(format!("/proc/{}/comm", enfant.id())).unwrap();
+        // Entre le fork et l'exec, `comm` est encore celui du test.
+        if c.trim() == "codex" || Instant::now() > limite {
+            break c;
+        }
+        thread::sleep(Duration::from_millis(10));
+    };
+    let _ = enfant.kill();
+    let _ = enfant.wait();
+    assert_eq!(comm.trim(), "codex");
+}
+
+/// Le programme au premier plan est publié à chaque changement, aux clients v6 seulement.
+#[test]
+fn programme_envoye_au_changement() {
+    let chemin = faux_assistant("codex");
+    let s = demarrer(Duration::from_secs(30));
+    let mut c = Client::connecter(&s.socket);
+    let id = c.ouvrir(&["/bin/sh"]);
+    let mut c5 = Client::brut(&s.socket);
+    c5.envoyer(ClientMsg::Hello { version: 5 });
+    assert_eq!(c5.recevoir(), ServerMsg::Welcome { version: 5 });
+    c5.envoyer(ClientMsg::Attach { id });
+    c.saisir(id, &format!("{}\n", chemin.display()));
+    let nom = |m: &ServerMsg| match m {
+        ServerMsg::Programme { id: i, nom } if *i == id => Some(nom.clone()),
+        _ => None,
+    };
+    c.attendre(|m| nom(m).filter(|n| n.as_deref() == Some("codex")));
+    c.saisir(id, "\n");
+    let apres = c.attendre(|m| nom(m).filter(|n| n.as_deref() != Some("codex")));
+    assert!(apres.is_some(), "le shell revient au premier plan");
+    // Aucun `Programme` pour la version 5 (lire jusqu'au silence).
+    c5.lecture
+        .set_read_timeout(Some(Duration::from_millis(300)))
+        .unwrap();
+    while let Ok(m) = read_frame::<_, ServerMsg>(&mut c5.lecture) {
+        assert!(!matches!(m, ServerMsg::Programme { .. }), "{m:?}");
+    }
 }
 
 /// Un client en version 4 ou moins ne reçoit jamais le mode.
