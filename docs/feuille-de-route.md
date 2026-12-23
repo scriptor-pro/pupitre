@@ -123,6 +123,30 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - **Ajustement automatique du contraste** des couleurs exactes (truecolor) envoyées par les
   programmes.
 - **Assistant IA local** : piste future (un assistant en ligne est exclu).
+- **Paquet Flatpak, publié sur Flathub** [demandé le 2026-12-20] : rien de propre à Debian dans le
+  code (GTK 4.18 et VTE 0.80 au minimum suffisent) ; le Flatpak ouvrirait Pupitre aux autres
+  distributions. Étapes, dans l'ordre :
+  1. ❓ Décider du nom et de l'identifiant avant toute publication (difficile à changer ensuite) :
+     `fr.pupitre.Pupitre` suppose le contrôle du domaine `pupitre.fr` (vérifié par Flathub),
+     sinon `io.github.scriptor_pro.Pupitre`.
+  2. ⏳ Adapter Pupitre au bac à sable : shells lancés sur le système hôte (`flatpak-spawn --host`
+     ou service `org.freedesktop.Flatpak`) ; détection des modes SSH et root sans `/proc` de l'hôte
+     (invisible depuis le bac à sable) ; Starship, fish, nushell, `ssh` et `ssh-agent` cherchés
+     sur l'hôte ; fichiers sous `/app/share/pupitre`. Étape de développement à part entière, avec
+     ses tests Orca (les annonces de mode en dépendent).
+  3. ⏳ Fichier AppStream `fr.pupitre.Pupitre.metainfo.xml` (description, captures, licence,
+     versions, classification du contenu) : exigé par Flathub, utile aux autres formats.
+  4. ⏳ Manifeste `flatpak-builder` : environnement `org.gnome.Platform` (VTE à compiler s'il n'y
+     est pas), extension Rust, dépendances Rust hors ligne (`flatpak-cargo-generator.py`),
+     permissions (Wayland et X11 en secours, GPU, `org.freedesktop.Flatpak`,
+     `org.freedesktop.secrets`, `ssh-auth`) ; essai local
+     (`flatpak-builder --user --install`).
+  5. ⏳ Soumission à Flathub (demande de fusion sur `flathub/flathub`, justifier la permission
+     `org.freedesktop.Flatpak`). Repli sans Flathub : fichier `.flatpak` joint aux versions
+     publiées, sans mises à jour automatiques.
+
+  À vérifier au moment de s'y mettre : versions de `org.gnome.Platform`, présence de VTE, règles
+  de Flathub en vigueur.
 
 ---
 
