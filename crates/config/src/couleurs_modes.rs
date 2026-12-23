@@ -18,12 +18,13 @@ pub struct CouleurMode {
     pub texte: Rgb,
 }
 
-/// Couleurs des trois modes et des rayures du cadre ROOT.
+/// Couleurs des quatre modes et des rayures du cadre ROOT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CouleursModes {
     pub ssh: CouleurMode,
     pub admin: CouleurMode,
     pub root: CouleurMode,
+    pub ia: CouleurMode,
     pub rayure_a: Rgb,
     pub rayure_b: Rgb,
     /// Trait et drapeau de l'onglet actif : au moins 3:1 contre la barre et, dès que le
@@ -50,12 +51,13 @@ const BLANC: Rgb = Rgb {
     b: 255,
 };
 
-/// Les trois modes dotés d'une couleur.
+/// Les quatre modes dotés d'une couleur.
 #[derive(Debug, Clone, Copy)]
 enum Mode {
     Ssh,
     Admin,
     Root,
+    Ia,
 }
 
 impl Mode {
@@ -65,6 +67,7 @@ impl Mode {
             Mode::Ssh => 12,
             Mode::Admin => 11,
             Mode::Root => 9,
+            Mode::Ia => 13,
         }
     }
 
@@ -78,6 +81,7 @@ impl Mode {
             Mode::Ssh => [c(0x1f5fbf, BLANC), c(0x9ec1ff, NOIR)],
             Mode::Admin => [c(0xffd75f, NOIR), c(0x7a5c00, BLANC)],
             Mode::Root => [c(0xb00020, BLANC), c(0xff9b9b, NOIR)],
+            Mode::Ia => [c(0x7b3fbf, BLANC), c(0xcba6f7, NOIR)],
         }
     }
 }
@@ -207,12 +211,13 @@ fn couleur_mode(theme: &Theme, barre: Rgb, mode: Mode, exclus: &[Rgb]) -> Couleu
 /// Calcule les couleurs des modes pour un thème et la couleur de la barre d'onglets.
 ///
 /// Garanties, pour tout thème et toute barre : texte/fond au moins `max(4,5; minimum du
-/// thème)`, fond/barre au moins 3:1, rayures entre elles au moins 3:1, et trois fonds deux à
+/// thème)`, fond/barre au moins 3:1, rayures entre elles au moins 3:1, et quatre fonds deux à
 /// deux différents. Les teintes du thème sont gardées chaque fois que c'est possible.
 pub fn couleurs_modes(theme: &Theme, barre: Rgb) -> CouleursModes {
     let ssh = couleur_mode(theme, barre, Mode::Ssh, &[]);
     let admin = couleur_mode(theme, barre, Mode::Admin, &[ssh.fond]);
     let root = couleur_mode(theme, barre, Mode::Root, &[ssh.fond, admin.fond]);
+    let ia = couleur_mode(theme, barre, Mode::Ia, &[ssh.fond, admin.fond, root.fond]);
     let rayure_b = theme.fond;
     let rayure_a = ajuster(theme.palette[11], &[], |a| {
         (contrast_ratio(a, rayure_b) >= MIN_RAYURES).then_some(())
@@ -232,6 +237,7 @@ pub fn couleurs_modes(theme: &Theme, barre: Rgb) -> CouleursModes {
         ssh,
         admin,
         root,
+        ia,
         rayure_a,
         rayure_b,
         actif: couleur_actif(theme, barre),
@@ -298,7 +304,12 @@ mod tests {
     fn verifier(t: &Theme, barre: Rgb) {
         let c = couleurs_modes(t, barre);
         let seuil = t.minimum.max(4.5);
-        for (nom, m) in [("ssh", c.ssh), ("admin", c.admin), ("root", c.root)] {
+        for (nom, m) in [
+            ("ssh", c.ssh),
+            ("admin", c.admin),
+            ("root", c.root),
+            ("ia", c.ia),
+        ] {
             let r = contrast_ratio(m.texte, m.fond);
             assert!(
                 r >= seuil,
@@ -409,7 +420,7 @@ mod tests {
             rgb(0x808080),
             rgb(0x1f5fbf),
         ] {
-            for mode in [Mode::Ssh, Mode::Admin, Mode::Root] {
+            for mode in [Mode::Ssh, Mode::Admin, Mode::Root, Mode::Ia] {
                 let m = secours(mode, barre);
                 assert!(contrast_ratio(m.texte, m.fond) >= 4.5);
                 assert!(

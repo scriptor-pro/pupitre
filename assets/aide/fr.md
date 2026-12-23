@@ -144,7 +144,7 @@ aide = ""
 
 ### Mode de l'onglet
 
-Pupitre signale les onglets où une erreur coûte cher, par trois modes. Chaque mode a un
+Pupitre signale les onglets où une erreur coûte cher, par quatre modes. Chaque mode a un
 symbole et un mot dans le nom de l'onglet ; la couleur n'est qu'un renfort, jamais le seul
 signe.
 
@@ -153,20 +153,30 @@ signe.
 | SSH | `⇄ utilisateur@serveur` | bleu | une connexion SSH est ouverte dans l'onglet |
 | ADMIN | `⚑ ADMIN · ⇄ utilisateur@serveur` | jaune | connexion SSH avec un compte de la liste `admins` |
 | ROOT | `⚠ ROOT · titre` | rouge | le shell de l'onglet, ou un programme lancé depuis lui, tourne en root (`sudo`, `su`, `doas`…), ou vous êtes root sur le serveur |
+| IA | `✦ IA · Claude Code` | violet | un assistant IA est lancé dans l'onglet |
 
 - **Cadre rayé** : en ROOT, un cadre rayé entoure le terminal de l'onglet (deux couleurs
   rayées, donc visible même sans distinguer les couleurs).
-- **Titre de la fenêtre** : il commence par « ROOT · » ou « ADMIN · » quand l'onglet actif est
-  dans ce mode. Le mode SSH n'ajoute rien au titre de la fenêtre.
+- **Titre de la fenêtre** : il commence par « ROOT · », « ADMIN · » ou « IA · » quand l'onglet
+  actif est dans ce mode. Le mode SSH n'ajoute rien au titre de la fenêtre.
 - **Orca** : en changeant d'onglet, Orca lit le nom avec le mode, par exemple « titre, root »
   ou « serveur-web, connexion SSH ». Dans l'onglet actif, Orca annonce aussi le changement :
   « Root » à l'entrée en root, « Fin de root » à la sortie, « Connexion SSH à
   deploy@serveur-web », « Admin ». Un changement dans un onglet caché n'est pas annoncé (son
   nom change seulement), ni pendant la reprise des onglets au démarrage.
+- **Assistants IA** : Pupitre reconnaît d'emblée `claude` (Claude Code), `codex`, `aider`,
+  `copilot` (GitHub Copilot), `opencode`, `qwen` (Qwen Code), `toad`, `pi`, `nanobot` et
+  `tiny-agents`. La marque `✦ IA · nom` s'ajoute aux autres : `✦ IA · ⚠ ROOT · Claude Code` ;
+  la couleur et le cadre sont ceux du mode le plus important (ROOT, ADMIN, SSH, puis IA).
+  Orca lit « titre, conversation avec Claude Code » (le symbole ✦ n'est pas lu) et annonce
+  « Conversation avec Claude Code » au lancement, « Fin de la conversation avec Claude Code »
+  à la fin. Dans une connexion SSH, la marque affiche la cible SSH après « ✦ IA · » à la place
+  du nom de l'assistant. Pour un autre assistant, ajoutez son nom de processus : `ia = ["mon-assistant"]`.
 - **Réglages** : la section `[modes]` de `pupitre.toml`. `indiquer = false` supprime tout
-  l'affichage et les annonces. `admins` liste les comptes SSH qui peuvent devenir root,
-  par exemple `admins = ["deploy", "marie@serveur-web"]` : `deploy` vaut pour tout serveur,
-  `marie@serveur-web` pour ce seul serveur. Les changements s'appliquent sans redémarrer.
+  l'affichage et les annonces, marque IA comprise. `admins` liste les comptes SSH qui peuvent
+  devenir root, par exemple `admins = ["deploy", "marie@serveur-web"]` : `deploy` vaut pour tout
+  serveur, `marie@serveur-web` pour ce seul serveur. Les changements s'appliquent sans
+  redémarrer.
 
 Limites à connaître :
 

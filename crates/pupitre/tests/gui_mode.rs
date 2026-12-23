@@ -79,6 +79,9 @@ fn main() {
     ex.lancer("reprise_garde_le_root_distant_en_silence", || {
         reprise_root_distant(&b, &socket)
     });
+    ex.lancer("onglet_ia", || onglet_ia(&b));
+    ex.lancer("annonces_ia", || annonces_ia(&b));
+    ex.lancer("reprise_garde_l_ia_en_silence", || reprise_ia(&b, &socket));
     drop(b);
     drop(p);
     fermer_sessions(&socket);
@@ -123,6 +126,10 @@ fn faux_programmes() -> tempfile::TempDir {
         .unwrap()
         .success();
     assert!(ok, "compilation du faux ssh");
+    // Faux assistant : reste au premier plan jusqu'à une ligne vide.
+    let claude = racine_faux.join("claude");
+    std::fs::write(&claude, "#!/bin/sh\nread x\n").unwrap();
+    std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o755)).unwrap();
     let ancien = std::env::var("PATH").unwrap_or_default();
     std::env::set_var("PATH", format!("{}:{ancien}", racine_faux.display()));
     std::env::set_var("PUPITRE_FOND_ROOT_COMM", "faux-root");
@@ -134,6 +141,7 @@ fn config(indiquer: bool, admins: &[&str]) -> Config {
         modes: ReglagesModes {
             indiquer,
             admins: admins.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
         },
         ..Config::default()
     }
@@ -677,4 +685,124 @@ fn reprise_root_distant(b: &Banc, socket: &Path) -> Resultat {
         attendre_genre(x, Genre::Aucun)?;
     }
     Ok(())
+}
+
+fn onglet_ia(b: &Banc) -> Resultat {
+    pupitre::commandes::forcer_fenetre_active(true);
+    let r = (|| {
+        let o = b.nouvel_onglet()?;
+        taper(&o, &b.programme("claude"));
+        attendre_genre(&o, Genre::Ia)?;
+        let l = etiquette(&b.f, &o).ok_or("étiquette introuvable")?;
+        verifier(l.text() == "✦ IA · Claude Code", || {
+            format!("étiquette « {} »", l.text())
+        })?;
+        verifier(classes_mode(&l) == ["mode-ia"], || {
+            format!("classes {:?}", classes_mode(&l))
+        })?;
+        taper(&o, "");
+        attendre_genre(&o, Genre::Aucun)?;
+        let n = o.annonces().len();
+        executer(&o, "echo apres-ia", "apres-ia");
+        patienter(Duration::from_millis(500));
+        let nouvelles: Vec<String> = o
+            .annonces()
+            .into_iter()
+            .skip(n)
+            .filter(|t| t.contains("onversation"))
+            .collect();
+        verifier(nouvelles.is_empty(), || {
+            format!("annonces ajoutées : {nouvelles:?}")
+        })
+    })();
+    pupitre::commandes::forcer_fenetre_active(false);
+    r
+}
+
+fn annonces_ia(b: &Banc) -> Resultat {
+    pupitre::commandes::forcer_fenetre_active(true);
+    let ia = |o: &Onglet| -> Vec<String> {
+        o.annonces()
+            .into_iter()
+            .filter(|t| t.contains("onversation"))
+            .collect()
+    };
+    let r = (|| {
+        let o = b.nouvel_onglet()?;
+        taper(&o, &b.programme("claude"));
+        attendre_genre(&o, Genre::Ia)?;
+        taper(&o, "");
+        attendre_genre(&o, Genre::Aucun)?;
+        let a = ia(&o);
+        verifier(
+            a == [
+                "Conversation avec Claude Code",
+                "Fin de la conversation avec Claude Code",
+            ],
+            || format!("annonces {a:?}"),
+        )?;
+        // Un onglet en arrière-plan n'annonce rien.
+        let fond = b.nouvel_onglet()?;
+        let _autre = b.nouvel_onglet()?;
+        taper(&fond, &b.programme("claude"));
+        attendre_genre(&fond, Genre::Ia)?;
+        taper(&fond, "");
+        attendre_genre(&fond, Genre::Aucun)?;
+        verifier(ia(&fond).is_empty(), || {
+            format!("annonces en arrière-plan : {:?}", ia(&fond))
+        })
+    })();
+    pupitre::commandes::forcer_fenetre_active(false);
+    r
+}
+
+/// Reprise d'un onglet IA : l'étiquette revient, sans annonce.
+fn reprise_ia(b: &Banc, socket: &Path) -> Resultat {
+    let o = b.nouvel_onglet()?;
+    taper(&o, &b.programme("claude"));
+    attendre_genre(&o, Genre::Ia)?;
+    pupitre::commandes::forcer_fenetre_active(true);
+    let app = gtk::Application::builder()
+        .application_id("fr.pupitre.TestModeRepriseIa")
+        .flags(gtk::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    app.register(gtk::gio::Cancellable::NONE)
+        .map_err(|e| e.to_string())?;
+    let reprise = Pupitre::demarrer(&app, socket.to_path_buf(), config(true, &[]));
+    let r = (|| {
+        let id = o.terminal().id();
+        let trouve = || {
+            reprise
+                .fenetres()
+                .into_iter()
+                .find_map(|f| f.onglets().into_iter().find(|x| x.terminal().id() == id))
+        };
+        verifier(attendre(DELAI, || trouve().is_some()), || {
+            "onglet non restauré par la reprise".into()
+        })?;
+        let r = trouve().ok_or("onglet restauré introuvable")?;
+        attendre_genre(&r, Genre::Ia)?;
+        patienter(Duration::from_millis(800));
+        let f = fenetre_de(&reprise, &r).ok_or("fenêtre de la reprise")?;
+        let l = etiquette(&f, &r).ok_or("étiquette introuvable")?;
+        verifier(l.text() == "✦ IA · Claude Code", || {
+            format!("étiquette « {} »", l.text())
+        })?;
+        let a: Vec<String> = r
+            .annonces()
+            .into_iter()
+            .filter(|t| t.contains("onversation"))
+            .collect();
+        verifier(a.is_empty(), || {
+            format!("annonces pendant la reprise : {a:?}")
+        })
+    })();
+    pupitre::commandes::forcer_fenetre_active(false);
+    for g in reprise.fenetres() {
+        g.fenetre().destroy();
+    }
+    drop(reprise);
+    r?;
+    taper(&o, "");
+    attendre_genre(&o, Genre::Aucun)
 }

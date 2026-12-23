@@ -18,8 +18,9 @@ pub use trame::{read_frame, write_frame, FrameError, MAX_FRAME};
 /// avec des variables d'environnement, les marques de commandes et l'état « trousseau
 /// lent » ; la version 4 la copie dans le presse-papiers (OSC 52) et les notifications
 /// demandées par un programme (OSC 9, OSC 777) ; la version 5 le mode de la session (root
-/// local, connexion `ssh`). Chacune reste compatible avec les précédentes.
-pub const VERSION: u32 = 5;
+/// local, connexion `ssh`) ; la version 6 le programme au premier plan. Chacune reste
+/// compatible avec les précédentes.
+pub const VERSION: u32 = 6;
 /// Plus ancienne version encore acceptée par le processus de fond.
 pub const VERSION_MIN: u32 = 1;
 
@@ -178,6 +179,13 @@ pub enum ServerMsg {
         id: SessionId,
         root_local: bool,
         ssh: Option<CibleSsh>,
+    },
+    /// Version 6 : nom du programme au premier plan de la session (le nom du
+    /// shell au retour à l'invite ; `None` seulement si le meneur du groupe a disparu),
+    /// envoyé à chaque changement et à la reprise. Variante ajoutée en fin d'énumération.
+    Programme {
+        id: SessionId,
+        nom: Option<String>,
     },
 }
 
@@ -385,6 +393,11 @@ impl std::fmt::Debug for ServerMsg {
                 .field("root_local", root_local)
                 .field("ssh", ssh)
                 .finish(),
+            ServerMsg::Programme { id, nom } => f
+                .debug_struct("Programme")
+                .field("id", id)
+                .field("nom", nom)
+                .finish(),
         }
     }
 }
@@ -411,7 +424,14 @@ impl ServerMsg {
             ServerMsg::PressePapiers { .. } => "PressePapiers",
             ServerMsg::Notification { .. } => "Notification",
             ServerMsg::Mode { .. } => "Mode",
+            ServerMsg::Programme { .. } => "Programme",
         }
+    }
+
+    /// Vrai pour les variantes introduites par la version 6, qu'un client en version 1 à 5
+    /// ne sait pas décoder.
+    pub fn est_v6(&self) -> bool {
+        matches!(self, ServerMsg::Programme { .. })
     }
 
     /// Vrai pour les variantes introduites par la version 5, qu'un client en version 1 à 4
@@ -729,7 +749,16 @@ mod tests {
         assert_eq!(postcard::to_stdvec(&mode).unwrap()[0], 17);
         assert!(mode.est_v5() && !mode.est_v4());
         assert_eq!(mode.nom(), "Mode");
-        ar(mode);
+        ar(mode.clone());
+        let prog = ServerMsg::Programme {
+            id: 3,
+            nom: Some("claude".into()),
+        };
+        assert_eq!(postcard::to_stdvec(&prog).unwrap()[0], 18);
+        assert!(prog.est_v6() && !mode.est_v6());
+        assert_eq!(prog.nom(), "Programme");
+        ar(prog);
+        ar(ServerMsg::Programme { id: 3, nom: None });
         assert_eq!(postcard::to_stdvec(&EtatTrousseau::Lent).unwrap(), [3]);
         // Les valeurs v2 de l'état ne bougent pas.
         assert_eq!(postcard::to_stdvec(&EtatTrousseau::Absent).unwrap(), [2]);

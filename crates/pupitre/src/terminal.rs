@@ -934,8 +934,16 @@ mod tests {
             Some(e.repeat(3).as_str())
         );
         assert_eq!(touches_pour_couper("echo garde-tout", "", "16-ICI"), None);
-        assert_eq!(touches_pour_couper("cp a ", "a", "a"), None, "deux occurrences");
-        assert_eq!(touches_pour_couper("echo aaa", "", "aa"), None, "chevauchement");
+        assert_eq!(
+            touches_pour_couper("cp a ", "a", "a"),
+            None,
+            "deux occurrences"
+        );
+        assert_eq!(
+            touches_pour_couper("echo aaa", "", "aa"),
+            None,
+            "chevauchement"
+        );
     }
 
     #[test]
@@ -959,4 +967,3 @@ mod tests {
         assert!(!fin_voulue(Some(1), false, false));
     }
 }
-

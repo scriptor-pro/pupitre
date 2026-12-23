@@ -286,6 +286,8 @@ struct SessionEtat {
     occupe: bool,
     /// Dernier mode diffusé : root local, cible `ssh` interactive.
     mode: (bool, Option<CibleSsh>),
+    /// Dernier programme au premier plan diffusé (`comm` du meneur du groupe).
+    programme: Option<String>,
     /// Groupe au premier plan lors de la dernière détection.
     pgid_vu: Option<i32>,
     /// Un élévateur (sudo, su...) était présent à la dernière détection : on regarde de
@@ -578,6 +580,7 @@ impl Etat {
                         ServerMsg::Replay { id, data }
                     };
                     let (root_local, ssh) = s.mode.clone();
+                    let programme = s.programme.clone();
                     self.envoyer(cid, m);
                     // Le mode suit le rejeu (clients en version 5 seulement).
                     self.envoyer(
@@ -588,6 +591,7 @@ impl Etat {
                             ssh,
                         },
                     );
+                    self.envoyer(cid, ServerMsg::Programme { id, nom: programme });
                 }
                 None => self.inconnue(cid, id),
             },
@@ -888,6 +892,7 @@ impl Etat {
                 rows,
                 occupe: false,
                 mode: (false, None),
+                programme: None,
                 pgid_vu: None,
                 elevateur_present: false,
                 reverifications: 0,
@@ -930,6 +935,11 @@ impl Etat {
             }
             s.pgid_vu = Some(pgid);
             let d = mode::detecter(pgid, &mode::ProcReel);
+            let programme = mode::programme(pgid, &mode::ProcReel);
+            if programme != s.programme {
+                s.programme = programme.clone();
+                changements.push(ServerMsg::Programme { id, nom: programme });
+            }
             s.elevateur_present = d.elevateur_present;
             let ssh = match d.ssh {
                 None => {
@@ -1170,6 +1180,7 @@ pub fn adapter_pour(m: ServerMsg, version: u32) -> Option<ServerMsg> {
         || (m.est_v3() && version < 3)
         || (m.est_v4() && version < 4)
         || (m.est_v5() && version < 5)
+        || (m.est_v6() && version < 6)
     {
         return None;
     }

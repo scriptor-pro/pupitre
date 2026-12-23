@@ -102,6 +102,12 @@ class Session:
         with open(root, "w", encoding="utf-8") as f:
             f.write("#!/bin/sh\nsh +m\nexit $?\n")
         os.chmod(root, 0o755)
+        # Vérification 28 : faux `claude` (script `sh` : le fond lit son nom derrière l'interpréteur)
+        # qui attend une ligne (le scénario l'interrompt par Ctrl+C).
+        claude = os.path.join(dossier, "claude")
+        with open(claude, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nread _ligne\n")
+        os.chmod(claude, 0o755)
         source = os.path.join(dossier, "faux_ssh.rs")
         with open(source, "w", encoding="utf-8") as f:
             f.write('fn main() {\n'
@@ -950,6 +956,32 @@ def v27_mode(s):
     s.revenir_au_terminal()
 
 
+def v28_onglet_ia(s):
+    s.revenir_au_terminal()
+    s.calme(1.0, 5)
+    s.marquer()
+    s.commande(os.path.join(s.faux, "claude"))
+    exiger(s.attendre(r"^Conversation avec Claude Code\.?$", 10),
+           "« Conversation avec Claude Code » n'est pas annoncé au lancement de l'assistant")
+    s.calme()
+    # Ctrl+Tab jusqu'aux onglets : le nom est lu avec la conversation, sans le symbole ✦.
+    exiger(s.ctrl_tab_jusqu_a(r"conversation avec Claude Code"),
+           "le nom de l'onglet n'est pas lu avec « conversation avec Claude Code »")
+    exiger(not any("✦" in p for p in s.paroles()), "le symbole ✦ est lu dans le nom de l'onglet")
+    # Le vrai titre précède la formule : jamais « Claude Code, conversation avec Claude Code »
+    # (Orca lit l'onglet puis son groupe : la phrase entière peut se répéter, pas le nom seul).
+    lus = [p for p in s.paroles() if "conversation avec Claude Code" in p]
+    exiger(lus and not any(re.search(r"Claude Code, (?:root, )?conversation avec", p) for p in lus),
+           "le titre de l'onglet est remplacé par le nom de l'assistant : " + repr(lus))
+    # Le Ctrl+C de revenir_au_terminal interrompt le faux assistant : la marque est posée avant.
+    s.marquer()
+    s.revenir_au_terminal()
+    exiger(s.attendre(r"^Fin de la conversation avec Claude Code\.?$", 10),
+           "« Fin de la conversation avec Claude Code » n'est pas annoncé à la fin de l'assistant")
+    s.calme(1.5, 10)
+    s.revenir_au_terminal()
+
+
 VERIFICATIONS = [
     (1, "Lancement : fenêtre et invite annoncées", v01_lancement),
     (2, "Sortie d'une commande lue ligne par ligne, accents compris", v02_sortie),
@@ -978,6 +1010,7 @@ VERIFICATIONS = [
     (25, "Menu, À propos de Pupitre : fenêtre et version lues", v25_a_propos),
     (26, "Bouton « + » lu « Nouvel onglet, bouton »", v26_bouton_plus),
     (27, "Mode : Root annoncé, nom d'onglet lu", v27_mode),
+    (28, "Onglet IA : conversation annoncée, nom d'onglet lu sans ✦, fin annoncée", v28_onglet_ia),
 ]
 
 

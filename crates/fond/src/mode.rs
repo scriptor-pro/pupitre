@@ -99,6 +99,42 @@ pub fn detecter(pgid: i32, p: &impl Processus) -> Detection {
     d
 }
 
+/// Interpréteurs dont `comm` cache le programme : le nom vient du script passé en argument.
+fn est_interpreteur(comm: &str) -> bool {
+    matches!(
+        comm,
+        "node" | "nodejs" | "bun" | "deno" | "python" | "python3" | "sh" | "bash" | "dash"
+    ) || comm
+        .strip_prefix("python3.")
+        .is_some_and(|v| !v.is_empty() && v.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// Nom du programme au premier plan : `comm` du meneur du groupe `pgid`. Un interpréteur
+/// (`node`, `python3`, `sh`...) donne le nom de son script (`#!/usr/bin/env node` fait que
+/// `comm` est `node`) ; `node` dont le script est dans `/qwen-code/` donne « qwen ».
+/// Sans script, `comm` tel quel. `None` si le processus a disparu.
+pub fn programme(pgid: i32, p: &impl Processus) -> Option<String> {
+    let comm = p.comm(pgid)?;
+    if !est_interpreteur(&comm) {
+        return Some(comm);
+    }
+    let argv = p.cmdline(pgid).unwrap_or_default();
+    let script = argv.iter().skip(1).find(|a| !a.starts_with('-'));
+    if comm == "node" && script.is_some_and(|a| a.contains("/qwen-code/")) {
+        return Some("qwen".into());
+    }
+    let nom = script
+        .and_then(|a| a.rsplit('/').next())
+        .map(|f| {
+            [".js", ".mjs", ".cjs", ".ts", ".py"]
+                .iter()
+                .find_map(|e| f.strip_suffix(e))
+                .unwrap_or(f)
+        })
+        .filter(|f| !f.is_empty());
+    Some(nom.map_or(comm, str::to_string))
+}
+
 /// Options de `ssh` qui prennent une valeur.
 const OPTIONS_A_VALEUR: &str = "BbcDEeFIiJLlmOoPpQRSWw";
 /// Options qui excluent une session interactive.
@@ -443,6 +479,53 @@ mod tests {
         }
         fn cmdline(&self, pid: i32) -> Option<Vec<String>> {
             self.t.get(&pid).map(|e| e.4.clone())
+        }
+    }
+
+    #[test]
+    fn programme_au_premier_plan() {
+        let mut p = Faux::default();
+        p.ajoute(10, 10, 1, 1000, "claude", &["claude"]);
+        p.ajoute(
+            11,
+            11,
+            1,
+            1000,
+            "node",
+            &[
+                "/x/qwen-code/node/bin/node",
+                "/x/qwen-code/lib/cli-entry.js",
+            ],
+        );
+        p.ajoute(12, 12, 1, 1000, "node", &["node", "/x/serveur.js"]);
+        p.ajoute(
+            13,
+            13,
+            1,
+            1000,
+            "node",
+            &["node", "build.js", "/h/src/qwen-code/"],
+        );
+        assert_eq!(programme(10, &p), Some("claude".into()));
+        assert_eq!(programme(11, &p), Some("qwen".into()));
+        assert_eq!(programme(12, &p), Some("serveur".into()));
+        assert_eq!(programme(13, &p), Some("build".into()));
+        assert_eq!(programme(99, &p), None);
+        let cas: [(&str, &[&str], &str); 5] = [
+            (
+                "node",
+                &["node", "/usr/local/bin/codex", "--model", "x"],
+                "codex",
+            ),
+            ("node", &["node", "/home/u/.pi/node_modules/.bin/pi"], "pi"),
+            ("python3", &["python3", "-u", "/x/outil.py"], "outil"),
+            ("bash", &["-bash"], "bash"),
+            ("python3", &["python3"], "python3"),
+        ];
+        for (i, (comm, argv, attendu)) in cas.iter().enumerate() {
+            let pid = 20 + i as i32;
+            p.ajoute(pid, pid, 1, 1000, comm, argv);
+            assert_eq!(programme(pid, &p).as_deref(), Some(*attendu), "{argv:?}");
         }
     }
 

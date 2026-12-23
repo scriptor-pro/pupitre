@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Mode d'un onglet (root, SSH, admin) côté fenêtre : combinaison du mode envoyé par le fond,
+//! Mode d'un onglet (root, SSH, admin, IA) côté fenêtre : combinaison du mode envoyé par le fond,
 //! de la détection de root distant et de la liste des administrateurs ; textes associés.
 
 use gtk::prelude::*;
@@ -21,6 +21,8 @@ pub enum Genre {
     Ssh,
     Admin,
     Root,
+    /// Assistant IA au premier plan, sans autre mode.
+    Ia,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -28,18 +30,51 @@ pub struct ModeOnglet {
     pub genre: Genre,
     pub cible: Option<CibleSsh>,
     pub root_distant: bool,
+    /// Nom affiché de l'assistant IA au premier plan, quel que soit le genre.
+    pub ia: Option<String>,
 }
 
-/// Combine le mode du fond et la détection de root distant (priorité : SSH d'abord).
+/// Noms de processus des assistants IA connus, avec leur nom affiché.
+pub const ASSISTANTS: &[(&str, &str)] = &[
+    ("claude", "Claude Code"),
+    ("codex", "Codex"),
+    ("aider", "Aider"),
+    ("copilot", "GitHub Copilot"),
+    ("opencode", "OpenCode"),
+    ("qwen", "Qwen Code"),
+    ("toad", "Toad"),
+    ("pi", "pi"),
+    ("nanobot", "nanobot"),
+    ("tiny-agents", "tiny-agents"),
+];
+
+/// Nom affiché de l'assistant dont le processus est `programme` : celui de la table, sinon
+/// le nom tel quel s'il figure dans `[modes] ia` (le noyau coupe les noms à 15 caractères).
+pub fn nom_assistant(programme: &str, reglages: &ReglagesModes) -> Option<String> {
+    if let Some((_, nom)) = ASSISTANTS.iter().find(|(p, _)| *p == programme) {
+        return Some((*nom).to_string());
+    }
+    let court = |n: &str| n.chars().take(15).collect::<String>();
+    reglages
+        .ia
+        .iter()
+        .find(|e| !e.is_empty() && court(e) == court(programme))
+        .cloned()
+}
+
+/// Combine le mode du fond, la détection de root distant et le programme au premier plan
+/// (priorité : SSH d'abord, l'IA seulement sans autre mode).
 pub fn combiner(
     root_local: bool,
     ssh: Option<&CibleSsh>,
     root_distant: bool,
+    programme: Option<&str>,
     reglages: &ReglagesModes,
 ) -> ModeOnglet {
     if !reglages.indiquer {
         return ModeOnglet::default();
     }
+    let ia = programme.and_then(|p| nom_assistant(p, reglages));
     if let Some(c) = ssh {
         let genre = if root_distant {
             Genre::Root
@@ -52,16 +87,20 @@ pub fn combiner(
             genre,
             cible: Some(c.clone()),
             root_distant,
+            ia,
         };
     }
     ModeOnglet {
         genre: if root_local {
             Genre::Root
+        } else if ia.is_some() {
+            Genre::Ia
         } else {
             Genre::Aucun
         },
         cible: None,
         root_distant: false,
+        ia,
     }
 }
 
@@ -167,6 +206,24 @@ pub fn cible_texte(c: &CibleSsh) -> String {
 pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
     let sep = t("mode-separateur");
     let mot = |m: &str| t(m);
+    if let Some(nom) = &mode.ia {
+        // L'étiquette du genre restant porte le nom de l'assistant s'il n'y a pas de nom donné.
+        let reste = ModeOnglet {
+            genre: if mode.genre == Genre::Ia {
+                Genre::Aucun
+            } else {
+                mode.genre
+            },
+            ia: None,
+            ..mode.clone()
+        };
+        let titre = if renomme { titre } else { nom };
+        return format!(
+            "✦ {}{sep}{}",
+            mot("mode-mot-ia"),
+            etiquette(&reste, titre, renomme)
+        );
+    }
     match (mode.genre, &mode.cible) {
         (Genre::Aucun, _) => titre.to_string(),
         (Genre::Ssh, Some(c)) => format!(
@@ -203,6 +260,7 @@ pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
 /// l'alias en root distant, sinon le titre (ou le nom donné par l'utilisateur).
 pub fn titre_sans_symboles(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
     match (&mode.cible, renomme) {
+        (None, false) if mode.ia.is_some() => mode.ia.clone().unwrap_or_default(),
         (Some(c), false) if mode.genre == Genre::Root => c.alias.clone(),
         (Some(c), false) if mode.genre != Genre::Aucun => cible_texte(c),
         _ => titre.to_string(),
@@ -216,11 +274,12 @@ pub fn classe_css(genre: Genre) -> Option<&'static str> {
         Genre::Ssh => Some("mode-ssh"),
         Genre::Admin => Some("mode-admin"),
         Genre::Root => Some("mode-root"),
+        Genre::Ia => Some("mode-ia"),
     }
 }
 
 /// Toutes les classes d'étiquette (pour les retirer).
-pub const CLASSES: [&str; 3] = ["mode-ssh", "mode-admin", "mode-root"];
+pub const CLASSES: [&str; 4] = ["mode-ssh", "mode-admin", "mode-root", "mode-ia"];
 
 /// Feuille de style des étiquettes de mode, du cadre ROOT et de l'onglet actif (trait de 4 px
 /// et fond du terminal, WCAG 1.4.1 et 1.4.11) ; jamais animée.
@@ -231,6 +290,7 @@ pub fn css(c: &CouleursModes) -> String {
          .mode-admin {{ background-color: {}; color: {}; {etiquette} font-weight: bold; }}\n\
          .mode-root {{ background-color: {}; color: {}; {etiquette} font-weight: bold; \
          border: 2px dashed {}; }}\n\
+         .mode-ia {{ background-color: {}; color: {}; {etiquette} font-weight: bold; }}\n\
          .{CLASSE_CADRE_ROOT} {{ padding: 7px; background-image: \
          repeating-linear-gradient(135deg, {a} 0px, {a} 8px, {b} 8px, {b} 16px); }}\n\
          notebook > header.top > tabs > tab:checked {{ box-shadow: inset 0 -4px {actif}; \
@@ -244,6 +304,8 @@ pub fn css(c: &CouleursModes) -> String {
         c.root.fond,
         c.root.texte,
         c.root.texte,
+        c.ia.fond,
+        c.ia.texte,
         a = c.rayure_a,
         b = c.rayure_b,
         actif = c.actif,
@@ -330,17 +392,47 @@ pub fn css_actuel() -> String {
 /// Nom accessible : titre affiché sans symboles, puis le mode en mots.
 pub fn nom_accessible(mode: &ModeOnglet, titre_affiche: &str) -> String {
     let a = [("titre", ArgI18n::from(titre_affiche))];
-    match (mode.genre, mode.root_distant || mode.cible.is_some()) {
-        (Genre::Aucun, _) => titre_affiche.to_string(),
+    let base = match (mode.genre, mode.root_distant || mode.cible.is_some()) {
+        (Genre::Aucun | Genre::Ia, _) => titre_affiche.to_string(),
         (Genre::Ssh, _) => ta("mode-nom-ssh", &a),
         (Genre::Admin, _) => ta("mode-nom-admin", &a),
         (Genre::Root, true) => ta("mode-nom-root-distant", &a),
         (Genre::Root, false) => ta("mode-nom-root", &a),
+    };
+    match &mode.ia {
+        Some(nom) => ta(
+            "mode-nom-ia",
+            &[
+                ("titre", ArgI18n::from(base)),
+                ("nom", ArgI18n::from(nom.as_str())),
+            ],
+        ),
+        None => base,
     }
+}
+
+/// Nom accessible d'un onglet : en mode IA, `base` est le nom de l'assistant, déjà dit par la
+/// formule « conversation avec » ; on garde alors le vrai titre (ou le nom donné).
+pub fn nom_accessible_onglet(mode: &ModeOnglet, titre: &str, base: &str) -> String {
+    nom_accessible(mode, if mode.ia.is_some() { titre } else { base })
 }
 
 /// Annonce (Orca) lors d'un changement de mode ; `None` si rien à dire.
 pub fn annonce(avant: &ModeOnglet, apres: &ModeOnglet) -> Option<String> {
+    let ia = (avant.ia != apres.ia).then(|| match (&apres.ia, &avant.ia) {
+        (Some(nom), _) => ta("mode-annonce-ia", &[("nom", ArgI18n::from(nom.as_str()))]),
+        (None, nom) => ta(
+            "mode-annonce-fin-ia",
+            &[("nom", ArgI18n::from(nom.clone().unwrap_or_default()))],
+        ),
+    });
+    match (annonce_genre(avant, apres), ia) {
+        (Some(g), Some(i)) => Some(format!("{g}. {i}")),
+        (g, i) => g.or(i),
+    }
+}
+
+fn annonce_genre(avant: &ModeOnglet, apres: &ModeOnglet) -> Option<String> {
     if avant == apres {
         return None;
     }
@@ -379,14 +471,22 @@ pub fn infobulle(mode: &ModeOnglet, _titre: &str) -> Option<String> {
             .map(|c| ArgI18n::from(cible_texte(c)))
             .unwrap_or_else(|| ArgI18n::from(""))
     };
-    match mode.genre {
-        Genre::Aucun => None,
+    let ia = mode
+        .ia
+        .as_deref()
+        .map(|nom| ta("mode-infobulle-ia", &[("nom", ArgI18n::from(nom))]));
+    let genre = match mode.genre {
+        Genre::Aucun | Genre::Ia => None,
         Genre::Root => Some(match &mode.cible {
             Some(_) => ta("mode-infobulle-root-distant", &[("cible", cible())]),
             None => t("mode-infobulle-root"),
         }),
         Genre::Ssh => Some(ta("mode-infobulle-ssh", &[("cible", cible())])),
         Genre::Admin => Some(ta("mode-infobulle-admin", &[("cible", cible())])),
+    };
+    match (genre, ia) {
+        (Some(g), Some(i)) => Some(format!("{g}\n{i}")),
+        (g, i) => g.or(i),
     }
 }
 
@@ -395,6 +495,7 @@ pub fn prefixe_fenetre(genre: Genre) -> String {
     match genre {
         Genre::Root => format!("{}{}", t("mode-mot-root"), t("mode-separateur")),
         Genre::Admin => format!("{}{}", t("mode-mot-admin"), t("mode-separateur")),
+        Genre::Ia => format!("{}{}", t("mode-mot-ia"), t("mode-separateur")),
         _ => String::new(),
     }
 }
@@ -521,6 +622,7 @@ mod tests {
         ReglagesModes {
             indiquer: true,
             admins: admins.iter().map(|s| s.to_string()).collect(),
+            ..Default::default()
         }
     }
     fn mode(genre: Genre, avec_cible: bool, rd: bool) -> ModeOnglet {
@@ -528,6 +630,7 @@ mod tests {
             genre,
             cible: avec_cible.then(cible),
             root_distant: rd,
+            ia: None,
         }
     }
 
@@ -535,21 +638,112 @@ mod tests {
     fn combiner_priorites() {
         let c = cible();
         let r = reg(&["deploy"]);
-        assert_eq!(combiner(false, None, false, &r).genre, Genre::Aucun);
-        assert_eq!(combiner(true, None, false, &r).genre, Genre::Root);
-        assert_eq!(combiner(false, Some(&c), false, &r).genre, Genre::Admin);
+        assert_eq!(combiner(false, None, false, None, &r).genre, Genre::Aucun);
+        assert_eq!(combiner(true, None, false, None, &r).genre, Genre::Root);
         assert_eq!(
-            combiner(false, Some(&c), false, &reg(&[])).genre,
+            combiner(false, Some(&c), false, None, &r).genre,
+            Genre::Admin
+        );
+        assert_eq!(
+            combiner(false, Some(&c), false, None, &reg(&[])).genre,
             Genre::Ssh
         );
-        assert_eq!(combiner(false, Some(&c), true, &r).genre, Genre::Root);
+        assert_eq!(combiner(false, Some(&c), true, None, &r).genre, Genre::Root);
         // sudo ssh : root local mais connexion SSH -> Ssh
-        let m = combiner(true, Some(&c), false, &reg(&[]));
+        let m = combiner(true, Some(&c), false, None, &reg(&[]));
         assert_eq!(m.genre, Genre::Ssh);
         assert!(m.cible.is_some());
         let mut off = reg(&["deploy"]);
         off.indiquer = false;
-        assert_eq!(combiner(true, Some(&c), true, &off), ModeOnglet::default());
+        assert_eq!(
+            combiner(true, Some(&c), true, None, &off),
+            ModeOnglet::default()
+        );
+    }
+
+    fn ia(nom: &str, genre: Genre) -> ModeOnglet {
+        ModeOnglet {
+            genre,
+            ia: Some(nom.into()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn assistants_reconnus() {
+        let d = ReglagesModes::default();
+        assert_eq!(nom_assistant("claude", &d).as_deref(), Some("Claude Code"));
+        assert_eq!(nom_assistant("qwen", &d).as_deref(), Some("Qwen Code"));
+        assert_eq!(nom_assistant("wut", &d), None);
+        assert_eq!(nom_assistant("ls", &d), None);
+        let r = ReglagesModes {
+            ia: vec!["".into(), "mistral-chat-tres-long".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            nom_assistant("mistral-chat-tr", &r).as_deref(),
+            Some("mistral-chat-tres-long")
+        );
+        assert_eq!(nom_assistant("", &r), None);
+    }
+
+    #[test]
+    fn combiner_ia() {
+        let r = reg(&[]);
+        let m = combiner(true, None, false, Some("claude"), &r);
+        assert_eq!(
+            (m.genre, m.ia.as_deref()),
+            (Genre::Root, Some("Claude Code"))
+        );
+        let m = combiner(false, None, false, Some("claude"), &r);
+        assert_eq!(m.genre, Genre::Ia);
+        let mut off = reg(&[]);
+        off.indiquer = false;
+        assert_eq!(
+            combiner(false, None, false, Some("claude"), &off),
+            ModeOnglet::default()
+        );
+    }
+
+    #[test]
+    fn textes_ia() {
+        let m = ia("Claude Code", Genre::Ia);
+        assert_eq!(etiquette(&m, "~", false), "✦ IA · Claude Code");
+        assert_eq!(etiquette(&m, "Projet", true), "✦ IA · Projet");
+        let root = ia("Claude Code", Genre::Root);
+        assert_eq!(etiquette(&root, "~", false), "✦ IA · ⚠ ROOT · Claude Code");
+        assert_eq!(titre_sans_symboles(&m, "~", false), "Claude Code");
+        assert_eq!(titre_sans_symboles(&m, "Projet", true), "Projet");
+        let aucun = ModeOnglet::default();
+        assert_eq!(
+            annonce(&aucun, &m).as_deref(),
+            Some("Conversation avec Claude Code")
+        );
+        assert_eq!(
+            annonce(&m, &aucun).as_deref(),
+            Some("Fin de la conversation avec Claude Code")
+        );
+        assert_eq!(
+            annonce(&aucun, &root).as_deref(),
+            Some("Root. Conversation avec Claude Code")
+        );
+        assert_eq!(annonce(&aucun, &aucun.clone()), None);
+        assert_eq!(
+            infobulle(&m, "~").as_deref(),
+            Some("Conversation avec Claude Code (IA)")
+        );
+        assert_eq!(nom_accessible(&m, "~"), "~, conversation avec Claude Code");
+        let base = titre_sans_symboles(&m, "~/projet", false);
+        assert_eq!(
+            nom_accessible_onglet(&m, "~/projet", &base),
+            "~/projet, conversation avec Claude Code"
+        );
+        let base = titre_sans_symboles(&root, "~/projet", false);
+        let nom = nom_accessible_onglet(&root, "~/projet", &base);
+        assert_eq!(nom.matches("Claude Code").count(), 1, "{nom}");
+        assert!(nom.starts_with("~/projet"), "{nom}");
+        assert_eq!(classe_css(Genre::Ia), Some("mode-ia"));
+        assert_eq!(prefixe_fenetre(Genre::Ia), "IA · ");
     }
 
     #[test]
@@ -625,6 +819,7 @@ mod tests {
             genre: Genre::Ssh,
             cible: Some(autre),
             root_distant: false,
+            ia: None,
         };
         assert_eq!(
             annonce(&ssh, &ssh2).as_deref(),
