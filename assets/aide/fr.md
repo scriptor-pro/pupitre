@@ -172,9 +172,10 @@ signe.
   « Conversation avec Claude Code » au lancement, « Fin de la conversation avec Claude Code »
   à la fin. Pour un autre assistant, ajoutez son nom de processus : `ia = ["mon-assistant"]`.
 - **Réglages** : la section `[modes]` de `pupitre.toml`. `indiquer = false` supprime tout
-  l'affichage et les annonces, marque IA comprise. `admins` liste les comptes SSH qui peuvent devenir root,
-  par exemple `admins = ["deploy", "marie@serveur-web"]` : `deploy` vaut pour tout serveur,
-  `marie@serveur-web` pour ce seul serveur. Les changements s'appliquent sans redémarrer.
+  l'affichage et les annonces, marque IA comprise. `admins` liste les comptes SSH qui peuvent
+  devenir root, par exemple `admins = ["deploy", "marie@serveur-web"]` : `deploy` vaut pour tout
+  serveur, `marie@serveur-web` pour ce seul serveur. Les changements s'appliquent sans
+  redémarrer.
 
 Limites à connaître :
 

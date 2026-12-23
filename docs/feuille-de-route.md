@@ -93,8 +93,10 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
 - ✅ Couper et menu contextuel du terminal (`94c9c48`). Refus si le texte sélectionné figure
   plusieurs fois dans la commande (VTE ne donne pas les bornes de la sélection).
 - ✅ **Onglet IA** (branche `onglet-ia`, non fusionnée) : marque « ✦ IA · nom » violette, table
-  d'assistants fournie, réglage `[modes] ia`, annonces d'Orca « Conversation avec… » ; vérification
-  Orca 28 ; aide à jour (`docs/conception/2026-12-23-onglet-ia.md`).
+  d'assistants fournie, réglage `[modes] ia`, annonces d'Orca « Conversation avec… » ; aide à jour
+  (`docs/conception/2026-12-23-onglet-ia.md`). Vérification Orca 28 (faux `claude`) écrite et
+  réussie ; passe complète 28/28 le 2026-12-23 (une autre passe le même jour : la 15 a échoué
+  une fois, réussie seule).
 
 **À faire : non vérifié au 2026-12-23** (seuls `gui_clavier` sous X11 et les tests unitaires de
 `pupitre` ont été lancés pour Couper ; `gui_mode` et `gui_onglets` sous X11 pour l'onglet actif)
@@ -104,8 +106,16 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   Orca) : à essayer, et ajouter un test si cela marche.
 - ⏳ Annonces d'Orca : refus de Couper (« Couper ne marche que… »), menu contextuel du terminal,
   onglet actif (le drapeau ⚑ ne doit pas être lu) ; essais automatisés (`scripts/test-orca.sh`).
-- ⏳ Suites complètes `scripts/test-x11.sh` (lancée sur `onglet-ia`, voir le rapport) et
-  `scripts/test-wayland.sh` (non lancée) ; onglet IA sous Wayland.
+- ⏳ Suites complètes `scripts/test-x11.sh` : au 2026-12-23 sur `onglet-ia`, tout passe sauf
+  `nushell::marques_d_une_commande` (voir ci-dessous) ; les essais du client attendaient encore
+  le protocole 5 (corrigé, 11/11). Les essais de documentation (`--doc`) ont échoué une fois dans
+  la suite complète (« can't find crate »), réussis seuls. `scripts/test-wayland.sh` non lancée ;
+  onglet IA sous Wayland non essayé.
+- ⏳ Échec antérieur à la branche : `nushell::marques_d_une_commande`
+  (`crates/shell/tests/integration_reelle.rs:474`), avec nu 0.118.0, constaté le 2026-12-23 ; il
+  échoue aussi sur `main` (`b151b51`). À examiner à part (bannière de nu dans la sortie ?).
+- ⏳ Orca 15 (fenêtre « Phrase de passe SSH ») : instable, échec une fois sur quatre passes
+  complètes le 2026-12-23, réussie seule à chaque fois ; cause non cherchée.
 - ⏳ Onglet IA : essai réel chez le porteur avec les vrais assistants (`claude`, `codex`, `qwen`…),
   et coût processeur de la lecture du programme au premier plan.
 - ⏳ Paquet `0.5.0~git20261223.219.27cfda8` construit et installé, essai réel chez le porteur.
