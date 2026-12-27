@@ -461,7 +461,11 @@ fn verifier_marques(shell: &str, banc: &Banc, mode: ModeInvite) {
     s.envoyer(&format!("{}\n", sx.ko));
     s.attendre_marques(n3);
     s.stabiliser();
-    let m = normalisees(&s.flux());
+    let mut m = normalisees(&s.flux());
+    if shell == "nu" {
+        // nushell ≥ 0.118 redessine l'invite à l'Entrée : un second `B` suit le premier.
+        m.dedup();
+    }
     let m_attendu: Vec<String> = attendu.iter().map(|x| x.to_string()).collect();
     if shell == "elvish" {
         // elvish ne donne pas le code de sortie : `D` sans code accepté.
