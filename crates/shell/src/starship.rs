@@ -11,6 +11,17 @@ use std::path::{Path, PathBuf};
 /// Invite par défaut de Pupitre (contenu de `assets/shell/starship.toml`).
 pub const CONFIG_STARSHIP_DEFAUT: &str = include_str!("../../../assets/shell/starship.toml");
 
+/// Invite par défaut en anglais : mêmes réglages, commentaires et mot « load » traduits.
+const CONFIG_STARSHIP_EN: &str = include_str!("../../../assets/shell/starship.en.toml");
+
+/// Invite par défaut dans la langue de l'interface (le français pour les langues sans version).
+fn config_starship_langue() -> &'static str {
+    match pupitre_i18n::langue_active().language.as_str() {
+        "en" => CONFIG_STARSHIP_EN,
+        _ => CONFIG_STARSHIP_DEFAUT,
+    }
+}
+
 /// Vrai si `chemin` est un fichier ordinaire exécutable.
 fn est_executable(chemin: &Path) -> bool {
     std::fs::metadata(chemin)
@@ -46,12 +57,27 @@ pub fn creer_config_starship_si_absente(chemin: &Path) -> io::Result<()> {
     if let Some(dossier) = chemin.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dossier)?;
     }
-    ecrire_atomique(chemin, CONFIG_STARSHIP_DEFAUT.as_bytes())
+    ecrire_atomique(chemin, config_starship_langue().as_bytes())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn invite_anglaise_memes_reglages() {
+        let fr: toml::Table = toml::from_str(CONFIG_STARSHIP_DEFAUT).unwrap();
+        let mut en: toml::Table = toml::from_str(CONFIG_STARSHIP_EN).unwrap();
+        // Seul le mot « charge » diffère.
+        fn format(t: &mut toml::Table) -> &mut toml::Value {
+            &mut t["custom"].as_table_mut().unwrap()["charge"]
+                .as_table_mut()
+                .unwrap()["format"]
+        }
+        assert_eq!(format(&mut en).as_str(), Some("[load $output]($style) "));
+        *format(&mut en) = "[charge $output]($style) ".into();
+        assert_eq!(en, fr);
+    }
     use std::os::unix::fs::PermissionsExt;
     use std::process::Command;
 

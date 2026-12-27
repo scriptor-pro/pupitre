@@ -22,7 +22,10 @@ const LANGUES: &[(&str, &str)] = &[
 
 /// Aides intégrées (`assets/aide/<langue>.md`) ; les langues absentes retombent sur l'anglais
 /// puis le français.
-const AIDES: &[(&str, &str)] = &[("fr", include_str!("../../../assets/aide/fr.md"))];
+const AIDES: &[(&str, &str)] = &[
+    ("fr", include_str!("../../../assets/aide/fr.md")),
+    ("en", include_str!("../../../assets/aide/en.md")),
+];
 
 /// Argument d'une phrase traduite.
 #[derive(Debug, Clone, PartialEq)]

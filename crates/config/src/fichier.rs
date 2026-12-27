@@ -13,7 +13,10 @@ pub const CONFIG_DEFAUT: &str = include_str!("../../../assets/config/pupitre.tom
 
 /// Fichiers par défaut par langue : le même réglage partout, seuls les commentaires diffèrent.
 /// Une langue absente de cette liste reçoit le fichier français.
-const CONFIGS_DEFAUT: &[(&str, &str)] = &[("fr", CONFIG_DEFAUT)];
+const CONFIGS_DEFAUT: &[(&str, &str)] = &[
+    ("fr", CONFIG_DEFAUT),
+    ("en", include_str!("../../../assets/config/pupitre.en.toml")),
+];
 
 /// Valeurs acceptées pour `langue` (vide : langue du système).
 pub const LANGUES_CONFIG: &[&str] = &["fr", "en", "es", "it", "de", "nl"];

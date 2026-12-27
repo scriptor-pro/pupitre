@@ -14,5 +14,6 @@ pupitre-i18n = { path = "../i18n" }
 pupitre-config = { path = "../config" }
 
 [dev-dependencies]
+toml = "0.9"
 tempfile = "3"
 portable-pty = "0.9"

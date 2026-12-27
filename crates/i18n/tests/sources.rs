@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// Langues traduites en entier (interface et aide), vérifiées message par message.
+const COMPLETES: &[&str] = &["en"];
+
 fn racine() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -207,69 +210,122 @@ fn valeur_desktop(contenu: &str, groupe: &str, cle: &str) -> Option<String> {
     None
 }
 
-/// Le lanceur reste un fichier (les bureaux lisent `Name[de]`…) : ses entrées françaises
-/// doivent dire la même chose que `fr.ftl`.
-#[test]
-fn lanceur_du_bureau_concorde_avec_fr_ftl() {
-    let d = fs::read_to_string(racine().join("assets/fr.pupitre.Pupitre.desktop")).unwrap();
-    let source = ftl("fr");
+/// Texte brut d'un message (sans ses variables), pour comparer au lanceur du bureau.
+#[allow(clippy::panic)] // aide de test : un identifiant absent fait échouer le test
+fn texte_ftl(langue: &str, id: &str) -> String {
+    let source = ftl(langue);
     let res = analyser(&source);
-    let texte = |id: &str| -> String {
-        res.body
-            .iter()
-            .find_map(|e| match e {
-                Entry::Message(m) if m.id.name == id => m.value.as_ref(),
-                _ => None,
-            })
-            .map(|p| {
-                p.elements
-                    .iter()
-                    .map(|e| match e {
-                        PatternElement::TextElement { value } => (*value).to_string(),
-                        PatternElement::Placeable { .. } => String::new(),
-                    })
-                    .collect()
-            })
-            .unwrap_or_else(|| panic!("« {id} » absent de fr.ftl"))
-    };
-    let entree = "Desktop Entry";
-    for (cle, id) in [
-        ("Name[fr]", "bureau-nom"),
-        ("GenericName[fr]", "bureau-nom-generique"),
-        ("Comment[fr]", "bureau-commentaire"),
-        ("Keywords[fr]", "bureau-mots-cles"),
-    ] {
-        assert_eq!(
-            valeur_desktop(&d, entree, cle).as_deref(),
-            Some(texte(id).as_str()),
-            "{cle}"
-        );
-    }
-    assert_eq!(
-        valeur_desktop(&d, "Desktop Action nouvelle-fenetre", "Name[fr]").as_deref(),
-        Some(texte("bureau-nouvelle-fenetre").as_str())
-    );
+    res.body
+        .iter()
+        .find_map(|e| match e {
+            Entry::Message(m) if m.id.name == id => m.value.as_ref(),
+            _ => None,
+        })
+        .map(|p| {
+            p.elements
+                .iter()
+                .map(|e| match e {
+                    PatternElement::TextElement { value } => (*value).to_string(),
+                    PatternElement::Placeable { .. } => String::new(),
+                })
+                .collect()
+        })
+        .unwrap_or_else(|| panic!("« {id} » absent de {langue}.ftl"))
 }
 
-/// Chaque phrase française se formate sans erreur Fluent (variable manquante, référence
+/// Le lanceur reste un fichier (les bureaux lisent `Name[de]`…) : ses entrées doivent dire la
+/// même chose que les `.ftl`. Les entrées sans suffixe sont en anglais, langue par défaut.
+#[test]
+fn lanceur_du_bureau_concorde_avec_les_ftl() {
+    let d = fs::read_to_string(racine().join("assets/fr.pupitre.Pupitre.desktop")).unwrap();
+    for (langue, suffixe) in [("fr", "[fr]"), ("en", "")] {
+        let entree = "Desktop Entry";
+        for (cle, id) in [
+            ("Name", "bureau-nom"),
+            ("GenericName", "bureau-nom-generique"),
+            ("Comment", "bureau-commentaire"),
+            ("Keywords", "bureau-mots-cles"),
+        ] {
+            let cle = format!("{cle}{suffixe}");
+            assert_eq!(
+                valeur_desktop(&d, entree, &cle).as_deref(),
+                Some(texte_ftl(langue, id).as_str()),
+                "{cle}"
+            );
+        }
+        assert_eq!(
+            valeur_desktop(
+                &d,
+                "Desktop Action nouvelle-fenetre",
+                &format!("Name{suffixe}")
+            )
+            .as_deref(),
+            Some(texte_ftl(langue, "bureau-nouvelle-fenetre").as_str()),
+            "{langue}"
+        );
+    }
+}
+
+/// Langues complètes : exactement les messages du français, avec les mêmes variables.
+#[test]
+fn langues_completes_ont_tous_les_messages() {
+    let fr = arguments_par_message(&ftl("fr"));
+    for langue in COMPLETES {
+        let l = arguments_par_message(&ftl(langue));
+        let manquants: Vec<&String> = fr.keys().filter(|id| !l.contains_key(*id)).collect();
+        assert!(manquants.is_empty(), "{langue} : absents {manquants:#?}");
+        for (id, vars) in &fr {
+            assert_eq!(l.get(id), Some(vars), "{langue} : variables de « {id} »");
+        }
+    }
+}
+
+/// Chaque phrase (français et langues complètes) se formate sans erreur Fluent (variable manquante, référence
 /// inconnue…) quand tous ses arguments sont fournis.
 #[test]
-fn phrases_francaises_se_formatent_sans_erreur() {
+fn phrases_se_formatent_sans_erreur() {
     use fluent_bundle::{FluentArgs, FluentBundle, FluentResource};
-    let source = ftl("fr");
-    let ressource = FluentResource::try_new(source.clone()).unwrap();
-    let mut paquet = FluentBundle::new(vec!["fr".parse().unwrap()]);
-    paquet.set_use_isolating(false);
-    paquet.add_resource(ressource).unwrap();
-    for (id, vars) in arguments_par_message(&source) {
-        let mut args = FluentArgs::new();
-        for v in &vars {
-            args.set(v.as_str(), 2);
+    for langue in ["fr"].iter().chain(COMPLETES) {
+        let source = ftl(langue);
+        let ressource = FluentResource::try_new(source.clone()).unwrap();
+        let mut paquet = FluentBundle::new(vec![langue.parse().unwrap()]);
+        paquet.set_use_isolating(false);
+        paquet.add_resource(ressource).unwrap();
+        for (id, vars) in arguments_par_message(&source) {
+            let mut args = FluentArgs::new();
+            for v in &vars {
+                args.set(v.as_str(), 2);
+            }
+            let motif = paquet.get_message(&id).unwrap().value().unwrap();
+            let mut erreurs = Vec::new();
+            let texte = paquet.format_pattern(motif, Some(&args), &mut erreurs);
+            assert!(erreurs.is_empty(), "{id} : {erreurs:?}");
+            assert!(!texte.is_empty(), "{langue} : {id} est vide");
         }
-        let motif = paquet.get_message(&id).unwrap().value().unwrap();
-        let mut erreurs = Vec::new();
-        let texte = paquet.format_pattern(motif, Some(&args), &mut erreurs);
-        assert!(erreurs.is_empty(), "{id} : {erreurs:?}");
-        assert!(!texte.is_empty(), "{id} est vide");
+    }
+}
+
+/// Aides des langues complètes : mêmes niveaux de titres, dans le même ordre, et même nombre de
+/// lignes de tableau que l'aide française (rien d'oublié à la traduction).
+#[test]
+fn aides_traduites_de_meme_structure() {
+    let structure = |langue: &str| -> Vec<String> {
+        let texte = fs::read_to_string(racine().join(format!("assets/aide/{langue}.md"))).unwrap();
+        texte
+            .lines()
+            .filter_map(|l| {
+                if l.starts_with('#') {
+                    Some(l.split(' ').next().unwrap_or("").to_string())
+                } else if l.starts_with('|') {
+                    Some("|".to_string())
+                } else {
+                    None
+                }
+            })
+            .collect()
+    };
+    let fr = structure("fr");
+    for langue in COMPLETES {
+        assert_eq!(structure(langue), fr, "{langue}");
     }
 }

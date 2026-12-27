@@ -50,7 +50,7 @@ fn main() -> glib::ExitCode {
             return glib::ExitCode::from(u8::try_from(code).unwrap_or(1));
         }
         // Familles à chasse fixe, embarquées comprises : celles-ci sont enregistrées d'abord.
-        Some("polices") if args.len() == 1 => {
+        Some("polices" | "fonts") if args.len() == 1 => {
             if let Some(d) = dossier_polices() {
                 enregistrer_polices_embarquees(&d);
             }

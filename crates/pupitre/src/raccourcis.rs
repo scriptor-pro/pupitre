@@ -121,6 +121,31 @@ const NOMS_DE_TOUCHES: &[(&str, gdk::Key)] = &[
     ("tab", gdk::Key::Tab),
 ];
 
+/// Noms anglais, tels qu'affichés ; acceptés aussi dans pupitre.toml quelle que soit la langue.
+const NOMS_DE_TOUCHES_EN: &[(&str, gdk::Key)] = &[
+    ("plus", gdk::Key::plus),
+    ("minus", gdk::Key::minus),
+    ("Page Down", gdk::Key::Page_Down),
+    ("Page Up", gdk::Key::Page_Up),
+    ("↑", gdk::Key::Up),
+    ("↓", gdk::Key::Down),
+    ("←", gdk::Key::Left),
+    ("→", gdk::Key::Right),
+    ("Enter", gdk::Key::Return),
+    ("Space", gdk::Key::space),
+    ("Backspace", gdk::Key::BackSpace),
+    ("Delete", gdk::Key::Delete),
+    ("Insert", gdk::Key::Insert),
+    ("Home", gdk::Key::Home),
+    ("End", gdk::Key::End),
+    ("Esc", gdk::Key::Escape),
+    ("Tab", gdk::Key::Tab),
+];
+
+fn en_anglais() -> bool {
+    pupitre_i18n::langue_active().language.as_str() == "en"
+}
+
 /// Ramène une touche à sa forme de comparaison : minuscule, pavé numérique et Maj+Tab
 /// comme les touches ordinaires, « = » comme « + » (« + » demande Maj sur certaines
 /// dispositions).
@@ -225,11 +250,15 @@ impl Combinaison {
 
     /// Écriture de l'aide : « Ctrl+Maj+T », « F11 », « Ctrl+Page suivante ».
     pub fn texte(&self) -> String {
+        self.texte_dans(en_anglais())
+    }
+
+    fn texte_dans(&self, anglais: bool) -> String {
         use gdk::ModifierType as M;
         let mut s = String::new();
         for (m, nom) in [
             (M::CONTROL_MASK, "Ctrl"),
-            (M::SHIFT_MASK, "Maj"),
+            (M::SHIFT_MASK, if anglais { "Shift" } else { "Maj" }),
             (M::ALT_MASK, "Alt"),
             (M::SUPER_MASK, "Super"),
         ] {
@@ -238,7 +267,11 @@ impl Combinaison {
                 s.push('+');
             }
         }
+        let nom_en = NOMS_DE_TOUCHES_EN.iter().find(|(_, k)| *k == self.touche);
         match NOMS_DE_TOUCHES.iter().find(|(_, k)| *k == self.touche) {
+            Some(_) if anglais && nom_en.is_some() => {
+                s.push_str(nom_en.map_or("", |(n, _)| *n));
+            }
             Some((nom, _)) => {
                 let mut lettres = nom.chars();
                 // « Page suivante », « Entrée » : première lettre en capitale ; « plus » reste
@@ -361,7 +394,11 @@ fn analyser_libre(texte: &str) -> Result<Combinaison, ErreurRaccourci> {
     }
     let inconnue = || ErreurRaccourci::ToucheInconnue(nom.to_owned());
     let minuscules = nom.to_lowercase();
-    let touche = if let Some((_, k)) = NOMS_DE_TOUCHES.iter().find(|(n, _)| *n == minuscules) {
+    let touche = if let Some((_, k)) = NOMS_DE_TOUCHES
+        .iter()
+        .chain(NOMS_DE_TOUCHES_EN)
+        .find(|(n, _)| n.to_lowercase() == minuscules)
+    {
         *k
     } else {
         let mut c = nom.chars();
@@ -937,6 +974,15 @@ mod tests {
             "Maj+Alt+Q",
         ] {
             assert_eq!(analyser_raccourci(t).unwrap().texte(), t);
+        }
+        for t in [
+            "Ctrl+Shift+T",
+            "Alt+Page Down",
+            "Ctrl+minus",
+            "Shift+Alt+Esc",
+            "Ctrl+Enter",
+        ] {
+            assert_eq!(analyser_raccourci(t).unwrap().texte_dans(true), t);
         }
         // Erreurs.
         assert!(matches!(

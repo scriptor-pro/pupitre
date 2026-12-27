@@ -1,0 +1,140 @@
+# Pupitre configuration
+#
+# This file is reloaded automatically as soon as it is saved: no need to restart.
+# If there is an error, Pupitre keeps the previous configuration and shows the faulty line.
+# A line starting with # is a comment. Deleting a line = going back to the default value.
+# Setting names and values (« sombre », « longues »…) are in French: write them as shown.
+
+# Font and text size, e.g. "Luciole Mono 11", "B612 Mono 11", "IBM Plex Mono 12", "Iosevka 13".
+# Included with Pupitre: Luciole Mono, B612 Mono, Atkinson Hyperlegible Mono, IBM Plex Mono,
+# Nordwand Mono and Ioskeley Mono; `pupitre fonts` lists every usable monospace font.
+# If the font is not installed, Pupitre falls back to Luciole Mono (included).
+police = "Luciole Mono 11"
+
+# Color theme:
+#   "systeme"  follows the light/dark setting of the desktop
+#   "sombre"   dark theme (adjusted Catppuccin Mocha)
+#   "clair"    light theme (adjusted Catppuccin Latte)
+#   "contraste-sombre"   high contrast, dark background (7:1)
+#   "contraste-clair"    high contrast, light background (7:1)
+#   "/path/to/theme.toml" or "~/path/theme.toml"   your own theme
+# Every theme is checked: contrast of at least 4.5:1 for text (WCAG AA),
+# 7:1 for the high contrast themes (WCAG AAA).
+theme = "systeme"
+
+# Blinking cursor: true (yes) or false (no, recommended for accessibility).
+curseur_clignote = false
+
+# Number of lines kept in memory to scroll back through the history (0 to 1,000,000).
+# Nothing is written to disk.
+historique_lignes = 10000
+
+# Maximum zoom allowed with Ctrl+plus, in percent (100 to 500).
+zoom_max_pourcent = 200
+
+# Interface language: "" (system language), "fr", "en", "es", "it", "de" or "nl".
+# Applies the next time Pupitre starts.
+langue = ""
+
+# Shell for new tabs: "" (your account's login shell), a name ("fish", "zsh")
+# or a path ("/usr/bin/fish"). If the shell is not found, Pupitre says so and uses the
+# login shell. The command "pupitre shells" lists the installed shells.
+shell = ""
+
+# Command prompt:
+#   "starship"  Pupitre provides an accessible Starship prompt (if Starship is installed);
+#               its configuration is created in ~/.config/pupitre/starship.toml
+#   "shell"     keep the shell's usual prompt
+invite = "starship"
+
+# Spoken announcement of the end of commands:
+#   "longues"  only commands that took a while (recommended)
+#   "toutes"   all commands
+#   "aucune"   no announcement
+annonce_fin_commande = "longues"
+
+# Keyboard layout, on the right of the tab bar; every layout change is announced to the
+# screen reader, whatever this setting:
+#   "drapeau"  country flag, followed by the variant if the layout is not the usual one for
+#              the country (AZERTY in France, QWERTY in the United States…), for example
+#              "🇫🇷 Dvorak"; full name if the country is not recognized (default)
+#   "nom"      full name, for example "French (Dvorak)"
+#   "code"     short code, for example "fr dvorak"
+#   "masque"   nothing shown
+bandeau_clavier = "drapeau"
+
+# Automatic copy: text selected with the mouse is copied to the clipboard as soon as the
+# button is released (Ctrl+Shift+V to paste it). true (yes) or false (no).
+copie_selection = true
+
+# Other programs offered in the "New tab with" menu, started as is.
+# One [[shells]] block per program: displayed name, and command (the first item is the
+# program, not starting with "-"). Example:
+#
+# [[shells]]
+# nom = "Server"
+# commande = ["ssh", "server"]
+
+# Notifications. Pupitre never makes a sound; each event is shown on the tab
+# (✓ command succeeded, ✗ command failed, ● program notification or bell) and, for
+# some, by a desktop notification (the desktop's "Do not disturb" mode is respected).
+# Each line: true (yes) or false (no).
+[notifications]
+# Command finished in a tab that is not shown: ✓ or ✗ on the tab. (If the notification below
+# is sent, the indicator is set even when false: never a single channel.)
+fin_commande_onglet = true
+# Command longer than 10 s finished while no Pupitre window is active: desktop notification.
+fin_commande_bulle = true
+# Notification sent by a program (OSC 9 or 777): ● on the tab. (If the notification
+# below is sent, the ● is set even when false: never a single channel.)
+programme_onglet = true
+# The same notification, as a desktop notification.
+programme_bulle = true
+# A program copies to the clipboard (OSC 52): accepted and reported by a message.
+# When false, these copies are refused.
+presse_papiers = true
+# The bell rings in a tab that is not shown: ● on the tab.
+cloche_onglet = true
+
+# Showing the mode of each tab (SSH, admin, root).
+[modes]
+# Show the mode of each tab (root, SSH, admin): tab, frame, title, Orca.
+indiquer = true
+# SSH accounts that can become root (members of the sudo group on the server):
+# "name" for any server, "name@server" for one only. Marked "ADMIN".
+admins = []
+# Process names to also treat as AI assistants ("✦ AI" tab), for example:
+# ia = ["mistral"]
+ia = []
+
+# Keyboard shortcuts. Each line below (without the leading #) changes the shortcut of an
+# action; an action that is not listed keeps its default shortcut, shown here.
+# How to write them: modifiers Ctrl, Shift, Alt, Super joined by +, then the key: "Ctrl+Shift+T",
+# "Alt+Q", "F11", "Ctrl+Page Down", "Ctrl+plus", "Ctrl+Shift+↑". "" removes the shortcut.
+# Shortcuts follow the physical key: they work with every keyboard layout.
+# An invalid shortcut, or one given to two actions, is reported with its line and the action
+# keeps its default shortcut. Not changeable, always available: Ctrl+Tab and Ctrl+Shift+Tab
+# (leave the terminal), Alt+1 to Alt+9 (tabs), Ctrl+Page Down and Ctrl+Page Up.
+# Tab, F1 and F10 stay with the programs and cannot be taken. Ctrl+letter, Alt+letter
+# and Ctrl+Alt+letter (Ctrl+C, Ctrl+D, Alt+B…), as well as Ctrl+Space and Ctrl+[ \ ] ^ _ @,
+# stay with the shell and the programs: they are refused; add Shift (Ctrl+Shift+K) or use
+# Super. Without Ctrl, Alt or Super, only function keys (F2 to F24, except F10) are
+# accepted.
+[raccourcis]
+# nouvel_onglet = "Ctrl+Shift+T"
+# fermer_onglet = "Ctrl+Shift+W"
+# nouvelle_fenetre = "Ctrl+Shift+N"
+# connexions = "Ctrl+Shift+O"
+# copier = "Ctrl+Shift+C"
+# coller = "Ctrl+Shift+V"
+# rechercher = "Ctrl+Shift+F"
+# onglet_suivant = "Ctrl+Page Down"
+# onglet_precedent = "Ctrl+Page Up"
+# plein_ecran = "F11"
+# zoom_plus = "Ctrl+plus"
+# zoom_moins = "Ctrl+minus"
+# zoom_normal = "Ctrl+0"
+# commande_precedente = "Ctrl+Shift+↑"
+# commande_suivante = "Ctrl+Shift+↓"
+# aide = "Ctrl+Shift+H"
+# reglages = ""    (settings window: no default shortcut)

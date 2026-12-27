@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Pupitre's default prompt (Starship), on two lines:
+#
+#   14:02:37 load 0.42 git:main Δ●○
+#   ⌁⌁⌁user@machine ~/Projects/pupitre λ
+#
+# Line 1: time, 1-minute load, git branch, git state (Δ modified, ● staged, ○ untracked).
+# Line 2: ⚙⚙⚙ if ENVIRONMENT=prod, ⌁⌁⌁ over SSH, user@machine, folder, then the symbol:
+#   ≠ if ENVIRONMENT=prod, otherwise # for root, » over SSH, λ otherwise; the symbol is followed by a space.
+# Only ANSI color names (the terminal's theme decides the shades); no Nerd Font icons.
+# This file is copied to ~/.config/pupitre/starship.toml if it is missing: you can
+# change it, Pupitre never rewrites it.
+
+"$schema" = 'https://starship.rs/config-schema.json'
+
+add_newline = false
+command_timeout = 500
+
+format = """
+$time${custom.charge}$git_branch$git_status
+${custom.marque_prod}${custom.marque_ssh}$username$hostname$directory\
+${custom.symbole_prod}${custom.symbole_prod_echec}${custom.symbole_root}${custom.symbole_root_echec}\
+${custom.symbole_ssh}${custom.symbole_ssh_echec}${custom.symbole}${custom.symbole_echec} """
+
+[time]
+disabled = false
+time_format = "%H:%M:%S"
+style = "bright-black"
+format = "[$time]($style) "
+
+# Commands are written for sh whatever the user's shell (fish, nushell…).
+
+# 1-minute load average, read directly from /proc/loadavg.
+[custom.charge]
+shell = ["sh"]
+command = "cut -d ' ' -f 1 /proc/loadavg"
+when = "test -r /proc/loadavg"
+style = "bright-black"
+format = "[load $output]($style) "
+
+[git_branch]
+style = "purple"
+format = "[git:$branch]($style)"
+
+[git_status]
+style = "yellow"
+format = '( [$modified$staged$untracked]($style))'
+modified = "Δ"
+staged = "●"
+untracked = "○"
+
+[custom.marque_prod]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" = prod ]'
+style = "red"
+format = "[⚙⚙⚙]($style)"
+
+[custom.marque_ssh]
+shell = ["sh"]
+when = '[ -n "$SSH_CONNECTION" ]'
+style = "cyan"
+format = "[⌁⌁⌁]($style)"
+
+[username]
+show_always = true
+style_user = "green"
+style_root = "green"
+format = "[$user]($style)"
+
+[hostname]
+ssh_only = false
+style = "green"
+format = "[@$hostname]($style) "
+
+[directory]
+style = "blue"
+truncate_to_repo = false
+format = "[$path]($style) "
+
+# Prompt symbol, by priority: prod, root, SSH, otherwise λ. Each symbol exists in two
+# versions: red if PUPITRE_CODE (code of the last command, set by Pupitre's integration
+# files) is not zero, normal otherwise, including in a shell without integration.
+# The `when` conditions stay simple: only one symbol is shown at a time.
+
+[custom.symbole_prod]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" = prod ] && [ "${PUPITRE_CODE:-0}" = 0 ]'
+format = "≠"
+
+[custom.symbole_prod_echec]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" = prod ] && [ "${PUPITRE_CODE:-0}" != 0 ]'
+style = "red"
+format = "[≠]($style)"
+
+[custom.symbole_root]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" != prod ] && [ "$(id -u)" = 0 ] && [ "${PUPITRE_CODE:-0}" = 0 ]'
+format = "#"
+
+[custom.symbole_root_echec]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" != prod ] && [ "$(id -u)" = 0 ] && [ "${PUPITRE_CODE:-0}" != 0 ]'
+style = "red"
+format = "[#]($style)"
+
+[custom.symbole_ssh]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" != prod ] && [ "$(id -u)" != 0 ] && [ -n "$SSH_CONNECTION" ] && [ "${PUPITRE_CODE:-0}" = 0 ]'
+format = "»"
+
+[custom.symbole_ssh_echec]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" != prod ] && [ "$(id -u)" != 0 ] && [ -n "$SSH_CONNECTION" ] && [ "${PUPITRE_CODE:-0}" != 0 ]'
+style = "red"
+format = "[»]($style)"
+
+[custom.symbole]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" != prod ] && [ "$(id -u)" != 0 ] && [ -z "$SSH_CONNECTION" ] && [ "${PUPITRE_CODE:-0}" = 0 ]'
+format = "λ"
+
+[custom.symbole_echec]
+shell = ["sh"]
+when = '[ "$ENVIRONMENT" != prod ] && [ "$(id -u)" != 0 ] && [ -z "$SSH_CONNECTION" ] && [ "${PUPITRE_CODE:-0}" != 0 ]'
+style = "red"
+format = "[λ]($style)"
