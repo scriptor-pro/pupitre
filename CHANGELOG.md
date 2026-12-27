@@ -3,6 +3,27 @@
 Écrit à la main à chaque version publiée (politique : `docs/versions.md`). Les paquets d'essai
 entre deux versions (`0.4.0~git…`) n'y figurent pas.
 
+## 0.5.0 — 2026-12-27
+
+Depuis 0.4.0 : onglet IA, gestes d'onglet et aide pour débutants.
+
+- **Onglet IA** : un assistant lancé dans un onglet (`claude`, `codex`, `aider`, `copilot`,
+  `opencode`, `qwen`, `toad`, `pi`, `nanobot`, `tiny-agents`) donne la marque « ✦ IA · nom », en
+  violet, le titre de fenêtre « IA · » et les annonces d'Orca « Conversation avec… » et « Fin de
+  la conversation avec… ». Le réglage `[modes] ia` ajoute d'autres assistants. Le nom est
+  retrouvé même derrière un interpréteur (`env node`, `python`, `sh`).
+- Onglet actif marqué d'un trait, du fond du terminal et d'un drapeau ⚑ ; symbole ADMIN ⚙.
+- Bouton « × » pour fermer chaque onglet.
+- Couper, et menu contextuel du terminal (clic droit, Maj+F10, touche Menu) : Couper, Copier,
+  Coller, Rechercher.
+- Aide : « Premiers pas » (visite guidée, schémas de la fenêtre et du tour de Ctrl+Tab),
+  « Comment faire… ? » et « Petit lexique », pour qui découvre le terminal ; ligne vide entre
+  les items ; lien vers l'aide depuis le README.
+- Nouvelle icône, orange fluo sur gris anthracite ; « (instance de test) » dans le titre d'un
+  Pupitre lancé depuis `target/`.
+- Corrigé dans l'aide : symbole ADMIN (⚙), défaut de `bandeau_clavier` (`"drapeau"`), `[modes]`
+  dans le tableau des réglages ; bouton « × », onglet actif et Couper décrits.
+
 ## 0.4.0 — 2026-12-13
 
 Étape 4 : le reste de la version 1 (hors traductions).

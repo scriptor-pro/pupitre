@@ -162,7 +162,7 @@ Faites chaque étape une fois : vous connaîtrez l'essentiel.
 8. **Ouvrir cette aide** : Ctrl+Maj+H, à tout moment. Le champ « Rechercher dans l'aide »
    trouve une section à partir d'un mot.
 
-9. **Fermer l'onglet** : Ctrl+Maj+W, ou `exit`. Si une commande tourne encore, Pupitre demande
+9. **Fermer l'onglet** : Ctrl+Maj+W, `exit`, ou le bouton « × » de l'onglet. Si une commande tourne encore, Pupitre demande
    confirmation, et la réponse proposée par défaut est « Annuler » : vous ne perdez rien par
    erreur.
 
@@ -478,7 +478,11 @@ aide = ""
 - **Détacher dans une nouvelle fenêtre** : clic droit sur l'onglet, ou menu ▸ « Détacher dans
   une nouvelle fenêtre ». On peut aussi faire glisser l'onglet hors de la fenêtre.
 
-- **Fermer** : Ctrl+Maj+W. Si une commande tourne encore, Pupitre demande confirmation :
+- **Onglet actif** : il est marqué d'un trait épais sous son nom, d'un fond raccordé au
+  terminal et du drapeau ⚑ devant le titre, pas seulement par sa couleur. Orca ne lit pas le
+  drapeau : il dit déjà quel onglet est sélectionné.
+
+- **Fermer** : Ctrl+Maj+W, ou à la souris le bouton « × » de l'onglet. Si une commande tourne encore, Pupitre demande confirmation :
   « Une commande est en cours dans cet onglet. Fermer quand même ? ». « Annuler » est le
   choix par défaut, Échap aussi annule. Fermer une fenêtre pose la même question pour
   l'ensemble de ses onglets.
@@ -504,7 +508,7 @@ signe.
 | Mode | Étiquette de l'onglet | Couleur (en plus) | Quand |
 |---|---|---|---|
 | SSH | `⇄ utilisateur@serveur` | bleu | une connexion SSH est ouverte dans l'onglet |
-| ADMIN | `⚑ ADMIN · ⇄ utilisateur@serveur` | jaune | connexion SSH avec un compte de la liste `admins` |
+| ADMIN | `⚙ ADMIN · ⇄ utilisateur@serveur` | jaune | connexion SSH avec un compte de la liste `admins` |
 | ROOT | `⚠ ROOT · titre` | rouge | le shell de l'onglet, ou un programme lancé depuis lui, tourne en root (`sudo`, `su`, `doas`…), ou vous êtes root sur le serveur |
 | IA | `✦ IA · Claude Code` | violet | un assistant IA est lancé dans l'onglet |
 
@@ -606,6 +610,11 @@ Tout Pupitre s'utilise au clavier.
   `copie_selection = false` dans `pupitre.toml`. La recherche ne touche pas au presse-papiers.
   Attention : un mot de passe ou un secret sélectionné à la souris est copié lui aussi, et
   d'autres applications peuvent lire le presse-papiers.
+
+### Couper
+**Couper** (menu du terminal ci-dessous) copie la sélection puis l'efface de la commande en
+cours de frappe. Il ne marche que sur du texte sélectionné dans la commande tapée à l'invite,
+et présent une seule fois dans cette commande ; sinon Pupitre l'annonce et ne touche à rien.
 
 ### Menu du terminal
 Clic droit dans le terminal, **Maj+F10** ou la touche **Menu** du clavier ouvrent un menu :
