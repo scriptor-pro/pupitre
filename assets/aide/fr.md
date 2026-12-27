@@ -8,6 +8,11 @@ prévues mais pas encore disponibles.
 
 ## Sommaire
 
+Pour commencer : « Premiers pas », « Comment faire… ? » et « Petit lexique », juste après
+ce sommaire.
+
+Puis le détail de chaque fonction :
+
 1. Démarrer
 2. Raccourcis clavier
 3. Onglets et fenêtres
@@ -26,6 +31,249 @@ prévues mais pas encore disponibles.
 16. Vie privée
 17. Fichiers utilisés par Pupitre
 18. Prévu plus tard
+
+---
+
+## Premiers pas
+
+Cette partie est pour vous si vous n'avez jamais, ou presque, utilisé de terminal. Elle se lit
+dans l'ordre, en une dizaine de minutes, Pupitre ouvert à côté pour essayer au fur et à mesure.
+Si un mot vous arrête, il est expliqué dans le « Petit lexique », plus bas.
+
+### Qu'est-ce qu'un terminal ?
+
+Un terminal est une fenêtre où l'on donne des ordres à l'ordinateur en les écrivant, au lieu de
+cliquer sur des boutons. Chaque ordre s'appelle une **commande** : vous l'écrivez, vous appuyez
+sur **Entrée**, l'ordinateur l'exécute et écrit sa réponse en dessous.
+
+Le programme qui comprend vos commandes s'appelle le **shell** (bash, zsh, fish…). Pupitre est
+la fenêtre qui l'affiche : il gère les onglets, le texte, les couleurs, et rend le tout lisible
+par Orca.
+
+Rien de ce que vous tapez n'est exécuté avant que vous appuyiez sur Entrée. Tant que vous n'avez
+pas appuyé, vous pouvez corriger avec Retour arrière, ou tout effacer avec Ctrl+U.
+
+### La fenêtre de Pupitre
+
+Schéma de la fenêtre (sa description en texte suit) :
+
+```
+[ onglet 1 ] [ onglet 2 ] [ + ]                     [ drapeau ] [ Menu ]
+  (bandeau des messages, seulement quand Pupitre a quelque chose à dire)
+  (barre de recherche, seulement après Ctrl+Maj+F)
+
+  utilisateur@machine ~ λ  _
+  ^ l'invite               ^ le curseur : ce que vous tapez s'écrit ici
+```
+
+De haut en bas :
+
+1. **La barre d'onglets.** Chaque onglet est un terminal indépendant, comme les onglets d'un
+   navigateur web. Juste après le dernier onglet, le bouton **+** en ouvre un nouveau. À droite,
+   un drapeau indique la disposition de votre clavier, puis le bouton **Menu** donne accès à
+   toutes les fonctions.
+2. **Le bandeau des messages**, qui n'apparaît que lorsque Pupitre vous informe de quelque chose
+   (une erreur de configuration, par exemple). Orca le lit dès son apparition.
+3. **La barre de recherche**, qui n'apparaît que lorsque vous cherchez un texte.
+4. **Le terminal**, qui occupe le reste. La ligne du bas commence par l'**invite** : elle
+   indique que le shell attend votre commande. Avec l'invite de Pupitre, elle se termine par le
+   signe **λ**.
+
+### Votre première commande
+
+Essayez, en appuyant sur Entrée après chaque ligne :
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `pwd` | affiche le dossier où vous êtes (au départ, votre dossier personnel) |
+| `ls` | liste les fichiers et dossiers de ce dossier |
+| `cd Documents` | entre dans le dossier Documents |
+| `cd ..` | remonte d'un dossier |
+| `cd` | revient à votre dossier personnel |
+| `clear` | efface l'écran (rien n'est perdu, c'est juste plus lisible) |
+| `exit` | ferme l'onglet |
+
+Pour connaître le mode d'emploi d'une commande : `man ls` (touche **q** pour quitter), ou
+`ls --help`.
+
+### Les cinq gestes à connaître
+
+1. **Flèche haut ↑** : rappelle la commande précédente, pour la relancer ou la corriger. Flèche
+   bas ↓ redescend.
+2. **Tab** : complète le nom d'un fichier ou d'une commande. Tapez `cd Doc` puis Tab : le shell
+   écrit `cd Documents/` pour vous.
+3. **Ctrl+C** : arrête la commande en cours (une commande qui ne finit pas, par exemple).
+   **Attention**, dans un terminal, Ctrl+C n'est **pas** « copier ».
+4. **Ctrl+Maj+C** et **Ctrl+Maj+V** : copier et coller. Ce sont les mêmes que d'habitude,
+   avec Maj en plus, parce que Ctrl+C est déjà pris par le geste précédent.
+5. **q** : quitte la plupart des programmes qui affichent un texte page par page (`man`, `less`,
+   `git log`…).
+
+### Visite guidée de Pupitre
+
+Faites chaque étape une fois : vous connaîtrez l'essentiel.
+
+1. **Ouvrir un deuxième onglet** : Ctrl+Maj+T. Un nouvel onglet s'ouvre et devient l'onglet
+   actif.
+2. **Passer d'un onglet à l'autre** : Ctrl+Page précédente et Ctrl+Page suivante. Ou bien
+   Alt+1 pour le premier onglet, Alt+2 pour le deuxième, etc. Orca lit le nom de l'onglet.
+3. **Donner un nom à l'onglet** : double-clic sur son nom, ou Menu ▸ « Renommer l'onglet ».
+   Tapez par exemple « Essais », puis Entrée.
+4. **Agrandir le texte** : Ctrl+plus, plusieurs fois si besoin. Ctrl+0 revient à la taille
+   normale.
+5. **Chercher un mot déjà affiché** : tapez `ls`, Entrée, puis Ctrl+Maj+F et écrivez un nom de
+   fichier que vous voyez. Échap ferme la recherche.
+6. **Atteindre le menu sans souris** : Ctrl+Tab fait sortir le clavier du terminal et passe
+   d'un élément de la fenêtre à l'autre. Continuez jusqu'à « Menu », puis Entrée. Les flèches
+   parcourent le menu, Échap le ferme.
+7. **Changer un réglage** : Menu ▸ « Réglages… ». Choisissez par exemple un autre thème de
+   couleurs. Le changement s'applique et s'enregistre tout de suite. Échap ferme la fenêtre.
+8. **Ouvrir cette aide** : Ctrl+Maj+H, à tout moment. Le champ « Rechercher dans l'aide »
+   trouve une section à partir d'un mot.
+9. **Fermer l'onglet** : Ctrl+Maj+W, ou `exit`. Si une commande tourne encore, Pupitre demande
+   confirmation, et la réponse proposée par défaut est « Annuler » : vous ne perdez rien par
+   erreur.
+
+Le tour du clavier avec Ctrl+Tab (Ctrl+Maj+Tab dans l'autre sens) :
+
+```
+terminal → messages → recherche → onglets → + → Menu → terminal
+```
+
+Les messages et la recherche ne font partie du tour que lorsqu'ils sont affichés. Sur la barre
+d'onglets, les flèches gauche et droite changent d'onglet.
+
+### Ce que vous ne risquez pas
+
+- Fermer Pupitre ou un onglet n'efface aucun fichier.
+- Pupitre ne modifie jamais vos fichiers de configuration (`.bashrc` et les autres).
+- Un texte collé ne s'exécute pas tout seul, dans les shells qui le permettent (bash, zsh,
+  fish…) : vous gardez la main jusqu'à Entrée (section 5).
+- Si la fenêtre se ferme brutalement, vos commandes continuent : relancez Pupitre, il retrouve
+  vos onglets (section 15).
+
+La vraie prudence concerne les commandes elles-mêmes : `rm` supprime des fichiers sans passer
+par la corbeille, et une commande précédée de `sudo` agit avec tous les droits sur le système.
+Pupitre signale ce dernier cas par la marque « ⚠ ROOT » sur l'onglet (section 3).
+
+## Comment faire… ?
+
+Les questions les plus courantes, avec la réponse courte et la section qui donne le détail.
+Le champ « Rechercher dans l'aide » trouve aussi une question à partir d'un mot.
+
+### Taper et lire
+
+- **Corriger une commande déjà lancée ?** Flèche haut ↑ pour la rappeler, corrigez, Entrée.
+- **Arrêter une commande qui ne finit pas ?** Ctrl+C. Si elle résiste, fermez l'onglet
+  (Ctrl+Maj+W).
+- **Sortir d'un programme qui occupe toute la fenêtre ?** Essayez dans l'ordre : q, Échap,
+  Ctrl+C. Pour l'éditeur `vim` : Échap, puis `:q!` et Entrée. Pour `nano` : Ctrl+X.
+- **Savoir quand une longue commande est finie ?** Orca l'annonce quand elle a duré 5 secondes
+  ou plus, avec sa réussite ou son échec (section 10).
+- **Relire une commande passée et sa réponse ?** Ctrl+Maj+↑ et Ctrl+Maj+↓ sautent de commande
+  en commande, et Orca lit chacune (section 10).
+- **Remonter dans le texte ?** Maj+Page précédente et Maj+Page suivante, ou la molette de la
+  souris.
+- **Effacer l'écran ?** `clear`, ou Ctrl+L.
+
+### Onglets et fenêtres
+
+- **Ouvrir un onglet ?** Ctrl+Maj+T, ou le bouton +. Une nouvelle fenêtre : Ctrl+Maj+N.
+- **Changer d'onglet ?** Ctrl+Page suivante, Ctrl+Page précédente, ou Alt+1 à Alt+9.
+- **Renommer un onglet ?** Double-clic sur son nom, ou Menu ▸ « Renommer l'onglet ».
+- **Déplacer un onglet dans une autre fenêtre ?** Clic droit sur l'onglet ▸ « Détacher dans une
+  nouvelle fenêtre » (section 3).
+- **Comprendre le symbole sur un onglet ?** ✓ commande réussie, ✗ commande en échec, ● cloche
+  ou notification, ⇄ connexion à un serveur, ⚠ ROOT tous les droits, ✦ IA assistant
+  (sections 3 et 7).
+
+### Copier, coller, trouver
+
+- **Copier ?** Sélectionnez le texte, puis Ctrl+Maj+C. Un texte sélectionné à la souris est de
+  toute façon déjà copié (section 5).
+- **Coller ?** Ctrl+Maj+V, ou clic droit dans le terminal ▸ « Coller ».
+- **Ouvrir le menu du terminal (Couper, Copier, Coller, Rechercher) au clavier ?** Maj+F10, ou la
+  touche Menu du clavier.
+- **Ouvrir une adresse web affichée ?** Ctrl+clic dessus.
+- **Retrouver un mot affiché plus haut ?** Ctrl+Maj+F, puis Entrée pour remonter d'une
+  occurrence à l'autre (section 5).
+- **Retrouver une commande tapée il y a longtemps ?** Ctrl+R dans le shell, puis tapez un bout
+  de la commande ; Entrée la relance, Échap abandonne.
+
+### Mieux voir, mieux entendre
+
+- **Agrandir le texte ?** Ctrl+plus ; réduire Ctrl+moins ; normal Ctrl+0 (section 6).
+- **Changer de couleurs, ou passer en contraste élevé ?** Menu ▸ « Réglages… » ▸ thème
+  « contraste-sombre » ou « contraste-clair » (section 12).
+- **Changer de caractères ?** Menu ▸ « Réglages… » ▸ « Police » (section 13).
+- **Occuper tout l'écran ?** F11, et F11 pour en sortir.
+- **Faire taire les annonces de fin de commande ?** Réglage `annonce_fin_commande = "aucune"`
+  (section 10).
+- **Savoir quelle disposition de clavier est active ?** Le drapeau à droite de la barre
+  d'onglets ; chaque changement est annoncé (section 4).
+
+### Serveurs et mots de passe
+
+- **Se connecter à un serveur ?** Ctrl+Maj+O ouvre « Connexions SSH » : choisissez le serveur,
+  ou « Ajouter… » pour en décrire un nouveau (section 8).
+- **Ne plus taper sa phrase de passe à chaque fois ?** Cochez « Mémoriser dans le trousseau »
+  quand Pupitre la demande (section 8).
+- **Savoir si je suis sur ma machine ou sur un serveur ?** L'onglet affiche ⇄ suivi du serveur,
+  et Orca le dit (section 3).
+
+### Régler Pupitre
+
+- **Changer un réglage ?** Menu ▸ « Réglages… » pour les plus courants ; Menu ▸ « Modifier la
+  configuration… » pour tous les autres (section 11).
+- **Changer un raccourci ?** Section `[raccourcis]` de la configuration (section 2).
+- **Utiliser un autre shell ?** Menu ▸ « Nouvel onglet avec » pour une fois, ou le réglage
+  `shell` pour toujours (section 9).
+- **Revenir aux réglages d'origine ?** Supprimez la ligne du réglage dans `pupitre.toml` : la
+  valeur par défaut revient (section 11).
+
+### Quand quelque chose ne va pas
+
+- **Un message parle d'une erreur de configuration ?** Il indique la ligne fautive ; Pupitre
+  continue avec les réglages précédents. Corrigez la ligne et enregistrez (section 11).
+- **L'onglet dit « Le shell s'est terminé » ?** Appuyez sur Entrée pour en ouvrir un nouveau
+  (section 3).
+- **Pupitre s'est fermé tout seul ?** Relancez-le : il rouvre vos onglets (section 15).
+- **Une commande dit « Permission non accordée » (« Permission denied ») ?** Vous n'avez pas le
+  droit de faire cela avec votre compte. Ne mettez `sudo` devant que si vous savez ce que fait
+  la commande.
+- **Une commande dit « commande introuvable » (« command not found ») ?** Vérifiez
+  l'orthographe ; sinon le programme n'est pas installé.
+
+## Petit lexique
+
+- **Agent SSH** : programme qui garde vos clés SSH ouvertes pendant la session, pour ne pas
+  redemander la phrase de passe à chaque connexion. Pupitre en fournit toujours un.
+- **Commande** : un ordre écrit, validé par Entrée. Exemples : `ls`, `cd Documents`.
+- **Configuration** : vos réglages, rangés dans le fichier `~/.config/pupitre/pupitre.toml`.
+- **Curseur** : le bloc qui indique où s'écrit ce que vous tapez.
+- **Disposition du clavier** : la correspondance entre les touches et les lettres (AZERTY,
+  BÉPO, Dvorak…).
+- **Dossier courant** : le dossier « où vous êtes » ; `pwd` l'affiche, `cd` en change.
+- **Dossier personnel** : votre dossier à vous, noté `~` (par exemple `~/Documents`).
+- **Historique** : deux sens. L'historique du **shell** est la liste des commandes déjà
+  tapées (flèche haut, Ctrl+R). L'historique du **terminal** est le texte déjà affiché, que
+  l'on peut faire défiler et où cherche Ctrl+Maj+F.
+- **Invite** : le début de la ligne où vous tapez ; elle montre que le shell attend une
+  commande, et rappelle souvent l'utilisateur, la machine et le dossier courant.
+- **Onglet** : un terminal parmi d'autres dans la même fenêtre.
+- **Orca** : le lecteur d'écran du bureau Linux, qui lit à voix haute ou en braille.
+- **Phrase de passe** : le mot de passe qui protège une clé SSH.
+- **Programme plein écran** : un programme qui occupe toute la surface du terminal et se pilote
+  avec ses propres touches (`vim`, `less`, `htop`, `mc`…).
+- **Raccourci** : une combinaison de touches qui déclenche une action, comme Ctrl+Maj+T.
+- **Root** : le compte qui a tous les droits sur la machine. `sudo` lance une commande en root.
+- **Serveur** : un autre ordinateur, souvent distant, auquel on se connecte.
+- **Shell** : le programme qui lit vos commandes et les exécute (bash, zsh, fish, nushell…).
+- **SSH** : le moyen sûr de se connecter au terminal d'un autre ordinateur.
+- **Starship** : le programme qui dessine l'invite de Pupitre (section 9).
+- **Terminal** : la fenêtre où l'on écrit des commandes. Pupitre en est un.
+- **Thème** : l'ensemble des couleurs du terminal.
+- **Trousseau** : le coffre-fort à mots de passe de votre bureau (GNOME Keyring, KWallet…).
 
 ---
 
@@ -235,6 +483,11 @@ Tout Pupitre s'utilise au clavier.
   `copie_selection = false` dans `pupitre.toml`. La recherche ne touche pas au presse-papiers.
   Attention : un mot de passe ou un secret sélectionné à la souris est copié lui aussi, et
   d'autres applications peuvent lire le presse-papiers.
+
+### Menu du terminal
+Clic droit dans le terminal, **Maj+F10** ou la touche **Menu** du clavier ouvrent un menu :
+« Couper », « Copier », « Coller », « Rechercher… ». Sous un programme qui utilise la souris,
+Maj+clic droit.
 
 ### Liens
 Les adresses web écrites dans le terminal sont reconnues. **Ctrl+clic** les ouvre dans votre
@@ -506,8 +759,9 @@ un message avec le chemin complet du fichier, à ouvrir vous-même.
 | `invite` | `"starship"` | `"starship"` ou `"shell"` |
 | `annonce_fin_commande` | `"longues"` | `"longues"`, `"toutes"`, `"aucune"` |
 | `copie_selection` | `true` | `true` ou `false` |
-| `bandeau_clavier` | `"nom"` | `"nom"`, `"code"` ou `"masque"` |
+| `bandeau_clavier` | `"drapeau"` | `"drapeau"`, `"nom"`, `"code"` ou `"masque"` |
 | `[notifications]` | tout à `true` | voir ci-dessous |
+| `[modes]` | `indiquer = true`, listes vides | `indiquer`, `admins`, `ia` : voir « Mode de l'onglet » (section 3) |
 | `[raccourcis]` | aucun changement | voir « Changer un raccourci » (section 2) |
 | `langue` (à venir) | `""` (langue du système) | `"fr"`, `"en"`, `"es"`, `"it"`, `"de"`, `"nl"` ; appliqué au prochain lancement |
 
@@ -649,5 +903,4 @@ l'enregistrement ne laisse jamais un fichier à moitié écrit.
 
 ## 18. Prévu plus tard
 
-- Paquet `.deb`.
 - Pupitre en anglais, espagnol, italien, allemand et néerlandais, selon la langue du système.

@@ -15,7 +15,7 @@ pensé d'abord pour l'accessibilité :
   propres fichiers de configuration.
 
 L'interface est en français ; d'autres langues sont prévues. L'aide intégrée s'ouvre avec
-Ctrl+Maj+H.
+Ctrl+Maj+H. Elle est aussi lisible en ligne : [aide complète de Pupitre](assets/aide/fr.md).
 
 ## Installer le paquet Debian
 
