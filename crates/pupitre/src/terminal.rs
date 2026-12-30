@@ -676,12 +676,14 @@ impl TerminalOnglet {
         (!titre.is_empty()).then(|| titre.to_string())
     }
 
-    /// Titre envoyé par le programme (OSC 0/2), sinon dernier élément du dossier courant
-    /// (OSC 7), sinon `None`.
+    /// Dernier élément du dossier courant (OSC 7), sinon titre envoyé par le programme
+    /// (OSC 0/2), sinon `None`.
     pub fn titre(&self) -> Option<String> {
-        if let Some(titre) = self.titre_programme() {
-            return Some(titre);
-        }
+        self.dossier().or_else(|| self.titre_programme())
+    }
+
+    /// Dernier élément du dossier courant (OSC 7), s'il est connu.
+    fn dossier(&self) -> Option<String> {
         let t = self.terminal();
         // Accesseur marqué obsolète depuis VTE 0.78 au profit des termprops de type URI,
         // non exposées par vte4-rs ; il reste fonctionnel.

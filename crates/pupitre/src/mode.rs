@@ -206,8 +206,8 @@ pub fn cible_texte(c: &CibleSsh) -> String {
 pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
     let sep = t("mode-separateur");
     let mot = |m: &str| t(m);
-    if let Some(nom) = &mode.ia {
-        // L'étiquette du genre restant porte le nom de l'assistant s'il n'y a pas de nom donné.
+    if mode.ia.is_some() {
+        // Le nom de l'assistant reste dans l'infobulle et le nom accessible.
         let reste = ModeOnglet {
             genre: if mode.genre == Genre::Ia {
                 Genre::Aucun
@@ -217,7 +217,6 @@ pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
             ia: None,
             ..mode.clone()
         };
-        let titre = if renomme { titre } else { nom };
         return format!(
             "✦ {}{sep}{}",
             mot("mode-mot-ia"),
@@ -260,7 +259,6 @@ pub fn etiquette(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
 /// l'alias en root distant, sinon le titre (ou le nom donné par l'utilisateur).
 pub fn titre_sans_symboles(mode: &ModeOnglet, titre: &str, renomme: bool) -> String {
     match (&mode.cible, renomme) {
-        (None, false) if mode.ia.is_some() => mode.ia.clone().unwrap_or_default(),
         (Some(c), false) if mode.genre == Genre::Root => c.alias.clone(),
         (Some(c), false) if mode.genre != Genre::Aucun => cible_texte(c),
         _ => titre.to_string(),
@@ -708,11 +706,11 @@ mod tests {
     #[test]
     fn textes_ia() {
         let m = ia("Claude Code", Genre::Ia);
-        assert_eq!(etiquette(&m, "~", false), "✦ IA · Claude Code");
+        assert_eq!(etiquette(&m, "pupitre", false), "✦ IA · pupitre");
         assert_eq!(etiquette(&m, "Projet", true), "✦ IA · Projet");
         let root = ia("Claude Code", Genre::Root);
-        assert_eq!(etiquette(&root, "~", false), "✦ IA · ⚠ ROOT · Claude Code");
-        assert_eq!(titre_sans_symboles(&m, "~", false), "Claude Code");
+        assert_eq!(etiquette(&root, "~", false), "✦ IA · ⚠ ROOT · ~");
+        assert_eq!(titre_sans_symboles(&m, "pupitre", false), "pupitre");
         assert_eq!(titre_sans_symboles(&m, "Projet", true), "Projet");
         let aucun = ModeOnglet::default();
         assert_eq!(
