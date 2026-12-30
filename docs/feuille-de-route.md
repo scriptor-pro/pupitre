@@ -85,7 +85,7 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   ✅ Vérifiée chez le porteur le 2026-12-09 (7 points sur 8 ; reste le coût processeur au passage).
 - ✅ Fenêtre « À propos » : version et licence sur une ligne, texte complet de la licence.
 
-### Depuis 0.5.0 (version de travail 0.5.1) 🔶
+### Depuis 0.5.0 (0.5.1 publiée le 2026-12-30 ; version de travail 0.5.2) 🔶
 
 - ✅ Bouton « × » sur chaque onglet (`f31bea1`) ; « (instance de test) » dans le titre d'un
   binaire de `target/` (`9a4d7c2`) ; icône orange fluo sur gris (`7281ebf`).
