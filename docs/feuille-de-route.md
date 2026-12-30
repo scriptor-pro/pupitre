@@ -97,6 +97,8 @@ Branche `worktree-etape4-plan`, non fusionnée dans `main`.
   (`docs/conception/2026-12-23-onglet-ia.md`). Vérification Orca 28 (faux `claude`) écrite et
   réussie ; passe complète 28/28 le 2026-12-23 (une autre passe le même jour : la 15 a échoué
   une fois, réussie seule).
+- ✅ Onglets nommés d'après le dossier courant (OSC 7) avant le titre du programme, onglet IA
+  compris (« ✦ IA · pupitre ») ; publié en 0.5.1 le 2026-12-30.
 
 **À faire, au 2026-12-23** (vérifié : `gui_clavier` sous X11 et tests unitaires de `pupitre`
 pour Couper ; `gui_mode` et `gui_onglets` sous X11 pour l'onglet actif ; `gui_mode` 15/15 sous

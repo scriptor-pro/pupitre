@@ -3,6 +3,14 @@
 Écrit à la main à chaque version publiée (politique : `docs/versions.md`). Les paquets d'essai
 entre deux versions (`0.4.0~git…`) n'y figurent pas.
 
+## 0.5.1 — 2026-12-30
+
+- **Onglets nommés d'après le dossier courant** : l'étiquette donne le dernier élément du dossier
+  (« pupitre »), avant le titre envoyé par le programme ; un onglet IA affiche « ✦ IA · pupitre »,
+  le nom de l'assistant restant dans l'infobulle et le nom lu par Orca.
+- Traduction anglaise complète de l'interface.
+- Shell : marques de nushell 0.118 reconnues.
+
 ## 0.5.0 — 2026-12-27
 
 Depuis 0.4.0 : onglet IA, gestes d'onglet et aide pour débutants.
